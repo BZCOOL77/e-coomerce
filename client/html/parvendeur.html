@@ -27,26 +27,50 @@
     </header>
 
     <main>
+        <!-- search bar -->
+        <div class="search-bar">
+            <label class="search-label" for="search-vendeurs">Rechercher une boutique ou un vendeur</label>
+            <div class="search-field">
+                <span class="search-icon" aria-hidden="true"></span>
+                <input type="search" id="search-vendeurs" placeholder="Rechercher un vendeur..." autocomplete="off">
+            </div>
+        </div>
+
         <div id="liste-vendeurs" class="vendeurs-grid">
             <p>Chargement des boutiques...</p>
         </div>
     </main>
 
     <script>
+        // Numéro séquentiel utilisé pour ignorer les réponses d'anciennes recherches.
+        let requeteVendeursEnCours = 0;
+
         async function chargerLesVendeurs() {
+        const requeteId = ++requeteVendeursEnCours;
+        // Une saisie non vide appelle la recherche ; une saisie vide recharge la liste entière.
+        const searchTerm = document.getElementById('search-vendeurs').value.trim();
+        const endpoint = searchTerm
+            ? `/api/auth/vendeurs/recherche?q=${encodeURIComponent(searchTerm)}`
+            : '/api/auth/vendeurs';
+
     try {
-        const response = await fetch(`${CONFIG.API_BASE_URL}/api/auth/vendeurs`); 
+        const response = await fetch(`${CONFIG.API_BASE_URL}${endpoint}`);
         
         if (!response.ok) {
             throw new Error("Impossible de charger les vendeurs");
         }
 
         const vendeurs = await response.json();
+        // Évite qu'une réponse lente remplace les résultats d'une recherche plus récente.
+        if (requeteId !== requeteVendeursEnCours) return;
+
         const container = document.getElementById('liste-vendeurs');
         container.innerHTML = ''; // On vide le message de chargement
 
         if (vendeurs.length === 0) {
-            container.innerHTML = '<p>Aucun vendeur disponible pour le moment.</p>';
+            container.innerHTML = searchTerm
+                ? '<p>Aucun vendeur ne correspond à votre recherche.</p>'
+                : '<p>Aucun vendeur disponible pour le moment.</p>';
             return;
         }
 
@@ -71,6 +95,7 @@
         });
 
     } catch (error) {
+        if (requeteId !== requeteVendeursEnCours) return;
         console.error("Erreur :", error);
         document.getElementById('liste-vendeurs').innerHTML = 
             '<p style="color: red;">Erreur lors du chargement des vendeurs.</p>';
@@ -82,6 +107,13 @@ document.addEventListener('DOMContentLoaded', chargerLesVendeurs);
 
 // Gestion du bouton d'actualisation
 document.getElementById('refresh-vendeurs').addEventListener('click', chargerLesVendeurs);
+
+// Attend 300 ms après la dernière frappe avant d'appeler l'API, pour limiter les requêtes.
+let rechercheVendeursTimeout;
+document.getElementById('search-vendeurs').addEventListener('input', () => {
+    clearTimeout(rechercheVendeursTimeout);
+    rechercheVendeursTimeout = setTimeout(chargerLesVendeurs, 300);
+});
     </script>
 </body>
 </html>

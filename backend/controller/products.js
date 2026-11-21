@@ -136,7 +136,7 @@ exports.deleteProduct = async (req, res, next) => {
 };
 
 // Middleware pour la barre de recherche
-exports.searchProducts =  async (req, res, next) => {
+exports.searchProducts =  async (req, res,) => {
     const query = req.query.q; // On récupère ce que l'utilisateur a tapé
     try {
         const produits = await Thing.find({

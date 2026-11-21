@@ -70,8 +70,6 @@ exports.sedeconnecter = (req, res, next) => {};
 
 
 //recuperer tout les vendeurs
-
-
 exports.getAllVendeurs = (req, res, next) => {
     // On cherche tous les utilisateurs ayant le rôle 'vendeur'
     User.find({ role: 'vendeur' }, 'nom email boutique') // On renvoie aussi les informations de la boutique
@@ -404,5 +402,36 @@ exports.devenirVendeur = async (req, res, next) => {
     } catch (error) {
         console.error("Erreur devenir vendeur :", error);
         return res.status(500).json({ error: error.message || "Impossible de devenir vendeur." });
+    }
+};
+
+
+// Recherche les vendeurs par nom, prénom, email ou nom de boutique.
+exports.searchVendeurs = async (req, res, next) => {
+    // Un terme vide conserve le comportement de la liste complète des vendeurs.
+    const query = String(req.query.q || '').trim();
+    // Le rôle est toujours imposé pour qu'aucun autre type d'utilisateur ne soit retourné.
+    const vendeurFilter = { role: 'vendeur' };
+
+    if (query) {
+        // Traite la saisie comme du texte littéral et non comme une expression régulière.
+        const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const searchRegex = new RegExp(escapedQuery, 'i');
+        // Recherche le terme dans les champs personnels et dans le nom de la boutique.
+        vendeurFilter.$or = [
+            { nom: searchRegex },
+            { prenom: searchRegex },
+            { email: searchRegex },
+            { 'boutique.nomBoutique': searchRegex }
+        ];
+    }
+
+    try {
+        // La projection limite les données renvoyées aux informations utiles à l'affichage.
+        const vendeurs = await User.find(vendeurFilter, 'nom prenom email boutique');
+        return res.status(200).json(vendeurs);
+    } catch (error) {
+        console.error('Erreur lors de la recherche des vendeurs :', error);
+        return res.status(500).json({ error: 'Impossible de rechercher les vendeurs.' });
     }
 };

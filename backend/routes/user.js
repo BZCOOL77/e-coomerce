@@ -7,6 +7,8 @@ router.post("/inscrire", userctrl.inscrire);
 router.post("/seconnecter", userctrl.seconnecter);
 router.post("/sedeconnecter", userctrl.sedeconnecter);
 // Route publique pour que les clients voient les vendeurs
+// La route de recherche est distincte de la liste complète et reçoit son terme via ?q=.
+router.get('/vendeurs/recherche', userctrl.searchVendeurs);
 router.get('/vendeurs', userctrl.getAllVendeurs);
 
 // 🎯 ROUTE POUR ENVOYER LES INFOS DU PROFILE UTILISATEUR
