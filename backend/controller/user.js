@@ -2,17 +2,40 @@ const User = require("../models/user");//on importe le modèle User pour interag
 const UserHistory = require("../models/userhistorique");//on importe le modèle UserHistory pour interagir avec la base de données
 const bcrypt = require("bcryptjs");//on importe bcrypt pour le hachage des mots de passe
 const jwt = require("jsonwebtoken");//on importe jsonwebtoken pour la création de tokens d'authentification
+const {
+    inscriptionClientSchema,
+    connexionUserSchema,
+    updatePasswordSchema,
+    devenirVendeurSchema,
+    updateProfileClientSchema,
+    updateProfileVendeurSchema,
+    searchVendeursSchema
+} = require("../zodeschema/user");
 
 
 // Inscription d'un nouvel utilisateur
 exports.inscrire = (req, res, next) => {
-    bcrypt.hash(req.body.password, 10)
+    const result = inscriptionClientSchema.safeParse(req.body);
+
+    if (!result.success) {
+        return res.status(400).json({
+            error: result.error.issues[0].message,
+            details: result.error.issues.map(issue => ({
+                champ: issue.path.join("."),
+                message: issue.message
+            }))
+        });
+    }
+
+    const { email, password, nom, prenom } = result.data;
+
+    bcrypt.hash(password, 10)
     .then(hash => {
         const user = new User({
-            email: req.body.email,
+            email,
             password: hash,// on enregistre le mot de passe hashé pour la sécurité
-            nom: req.body.nom,
-            prenom: req.body.prenom,
+            nom,
+            prenom,
             role: 'acheteur', //on force le rôle à "acheteur" pour tous les nouveaux inscrits, même si le frontend envoie autre chose
         
            
@@ -37,12 +60,26 @@ exports.inscrire = (req, res, next) => {
 
 // Connexion d'un utilisateur existant
 exports.seconnecter = (req, res, next) => {
-    User.findOne({ email: req.body.email })
+    const result = connexionUserSchema.safeParse(req.body);
+
+    if (!result.success) {
+        return res.status(400).json({
+            error: result.error.issues[0].message,
+            details: result.error.issues.map(issue => ({
+                champ: issue.path.join("."),
+                message: issue.message
+            }))
+        });
+    }
+
+    const { email, password } = result.data;
+
+    User.findOne({ email })
     .then(user => {
         if (user === null) {
             return res.status(401).json({ error: 'Utilisateur non trouvé !' });
         }
-        bcrypt.compare(req.body.password, user.password)
+        bcrypt.compare(password, user.password)
         .then(valid => {
             if (!valid) {
                 return res.status(401).json({ error: 'Mot de passe incorrect !' });
@@ -112,19 +149,35 @@ exports.updateProfile = async (req, res) => {
         }
 
         const isVendeur = currentUser.role === 'vendeur';
+        const profileSchema = isVendeur
+            ? updateProfileVendeurSchema
+            : updateProfileClientSchema;
+        const validation = profileSchema.safeParse(req.body);
+
+        if (!validation.success) {
+            return res.status(400).json({
+                error: validation.error.issues[0].message,
+                details: validation.error.issues.map(issue => ({
+                    champ: issue.path.join("."),
+                    message: issue.message
+                }))
+            });
+        }
+
+        const profileData = validation.data;
 
         // 2. Définition dynamique des champs autorisés selon le rôle
         const allowedUserFields = ["prenom", "nom", "email"];
         const allowedBoutiqueFields = isVendeur ? [
             "nomBoutique", "descriptionBoutique", "categorieBoutique", 
-            "solutionPaiement", "moyenPaiement", "typePaiement", "coordonneesPaiement", "communeBoutique", "quartierBoutique", 
+            "solutionPaiement", "moyenPaiement", "coordonneesPaiement", "communeBoutique", "quartierBoutique",
             "avenueBoutique", "numeroadresseBoutique", "telephoneBoutique",
             "villeBoutique", "typeLocalBoutique", "latitudeBoutique",
             "longitudeBoutique", "photoBoutique"
         ] : [];
 
         const allowedFields = [...allowedUserFields, ...allowedBoutiqueFields];
-        const requestedFields = Object.keys(req.body).filter((key) => allowedFields.includes(key));
+        const requestedFields = Object.keys(profileData).filter((key) => allowedFields.includes(key));
         const hasRequestedFields = requestedFields.length > 0;
 
         // 3. Préparation des objets pour l'historique
@@ -133,7 +186,7 @@ exports.updateProfile = async (req, res) => {
         let hasChanges = false;
 
         // --- ANALYSE DES CHAMPS UTILISATEUR DE BASE ---
-        const { prenom, nom, email } = req.body;
+        const { prenom, nom, email } = profileData;
 
         if (prenom && prenom !== currentUser.prenom) {
             oldValues.prenom = currentUser.prenom;
@@ -168,8 +221,8 @@ exports.updateProfile = async (req, res) => {
             }
 
             allowedBoutiqueFields.forEach((field) => {
-                if (req.body[field] !== undefined) {// On vérifie que le champ est bien présent dans la requête
-                    let newValue = req.body[field];
+                if (profileData[field] !== undefined) {// On vérifie que le champ est bien présent dans la requête
+                    let newValue = profileData[field];
 
                     if (field === 'moyenPaiement' && typeof newValue === 'string') {
                         newValue = newValue.split(':', 1)[0].trim().toUpperCase();
@@ -239,23 +292,20 @@ exports.updateProfile = async (req, res) => {
 //FONCTION POUR CHANGER LE MOT DE PASSE DU PROFILE UTILISATEUR ET ENREGISTRER L'HISTORIQUE DES MODIFICATIONS
 exports.updatePassword = async (req, res) => {
     try {
-        const userId = req.auth.userId;
-        // 📥 On récupère la confirmation envoyée par le frontend
-        const { oldPassword, newPassword, confirmPassword } = req.body;
+        const validation = updatePasswordSchema.safeParse(req.body);
 
-        // --- 🛡️ ÉTAPE 1 : LES VÉRIFICATIONS EXPRESS EN TEXTE BRUT ---
-
-        // 🛑 NOUVELLE SÉCURITÉ : Est-ce que les deux nouveaux mots de passe correspondent ?
-        if (newPassword !== confirmPassword) {
-            return res.status(400).json({ 
-                error: "Le nouveau mot de passe et sa confirmation ne sont pas identiques ! ❌" 
+        if (!validation.success) {
+            return res.status(400).json({
+                error: validation.error.issues[0].message,
+                details: validation.error.issues.map(issue => ({
+                    champ: issue.path.join("."),
+                    message: issue.message
+                }))
             });
         }
 
-        // 🛑 Sécurité de base : On évite les champs vides
-        if (!oldPassword || !newPassword) {
-            return res.status(400).json({ error: "Tous les champs sont obligatoires !" });
-        }
+        const { oldPassword, newPassword } = validation.data;
+        const userId = req.auth.userId;
 
         // --- 🔍 ÉTAPE 2 : VÉRIFICATION DU COMPTE EN BDD ---
 
@@ -315,8 +365,19 @@ exports.updatePassword = async (req, res) => {
 exports.devenirVendeur = async (req, res, next) => {
     try {
         const userId = req.auth.userId;
+        const validation = devenirVendeurSchema.safeParse(req.body);
 
-        // 1. Extraire les données du body
+        if (!validation.success) {
+            return res.status(400).json({
+                error: validation.error.issues[0].message,
+                details: validation.error.issues.map(issue => ({
+                    champ: issue.path.join("."),
+                    message: issue.message
+                }))
+            });
+        }
+
+        // 1. Utiliser uniquement les données validées et normalisées.
         const {
             nomBoutique,
             descriptionBoutique,
@@ -334,27 +395,15 @@ exports.devenirVendeur = async (req, res, next) => {
             latitudeBoutique,
             longitudeBoutique,
             photoBoutique
-        } = req.body;
+        } = validation.data;
 
-        // 🔒 2. Validation "manuelle" AVANT toute modification :
-        // On vérifie que tous les champs requis sont bien transmis dans la requête
-        if (
-            !nomBoutique || !descriptionBoutique || !categorieBoutique || 
-            !moyenPaiement || !communeBoutique || !quartierBoutique || 
-            !avenueBoutique || !numeroadresseBoutique || !telephoneBoutique
-        ) {
-            return res.status(400).json({ 
-                error: "Tous les champs de la boutique sont obligatoires pour devenir vendeur." 
-            });
-        }
-
-        // 3. Récupérer l'utilisateur existant en BDD
+        // 2. Récupérer l'utilisateur existant en BDD
         const user = await User.findById(userId);
         if (!user) {
             return res.status(404).json({ error: "Utilisateur non trouvé." });
         }
 
-        // 4. Mettre à jour son rôle et affecter le sous-objet boutique
+        // 3. Mettre à jour son rôle et affecter le sous-objet boutique
         user.role = 'vendeur';
         user.boutique = {
             
@@ -371,8 +420,8 @@ exports.devenirVendeur = async (req, res, next) => {
             numeroadresseBoutique: String(numeroadresseBoutique || '').trim(),
             telephoneBoutique: String(telephoneBoutique || '').trim(),
             typeLocalBoutique: String(typeLocalBoutique || '').trim(),
-            latitudeBoutique: latitudeBoutique !== undefined ? Number(latitudeBoutique) : null,// On convertit en Number si défini, sinon null
-            longitudeBoutique: longitudeBoutique !== undefined ? Number(longitudeBoutique) : null,
+            latitudeBoutique: latitudeBoutique !== undefined && latitudeBoutique !== null ? latitudeBoutique : null,
+            longitudeBoutique: longitudeBoutique !== undefined && longitudeBoutique !== null ? longitudeBoutique : null,
             photoBoutique: String(photoBoutique || '').trim()
             
         };
@@ -384,14 +433,14 @@ exports.devenirVendeur = async (req, res, next) => {
         await user.save();
         console.log('Sauvegarde vendeur terminée :', user._id);
 
-        // 6. Générer le nouveau Token JWT rafraîchi avec role: 'vendeur'
+        // 4. Générer le nouveau Token JWT rafraîchi avec role: 'vendeur'
         const token = jwt.sign(
             { userId: user._id, role: user.role },
             process.env.JWT_SECRET || 'RANDOM_TOKEN_SECRET',
             { expiresIn: '24h' }
         );
 
-        // 7. Renvoyer la réponse
+        // 5. Renvoyer la réponse
         return res.status(200).json({
             message: 'Félicitations ! Vous êtes maintenant un vendeur sur notre plateforme ! 🎉',
             userId: user._id,
@@ -408,8 +457,20 @@ exports.devenirVendeur = async (req, res, next) => {
 
 // Recherche les vendeurs par nom, prénom, email ou nom de boutique.
 exports.searchVendeurs = async (req, res, next) => {
+    const validation = searchVendeursSchema.safeParse(req.query);
+
+    if (!validation.success) {
+        return res.status(400).json({
+            error: validation.error.issues[0].message,
+            details: validation.error.issues.map(issue => ({
+                champ: issue.path.join("."),
+                message: issue.message
+            }))
+        });
+    }
+
     // Un terme vide conserve le comportement de la liste complète des vendeurs.
-    const query = String(req.query.q || '').trim();
+    const query = validation.data.q || '';
     // Le rôle est toujours imposé pour qu'aucun autre type d'utilisateur ne soit retourné.
     const vendeurFilter = { role: 'vendeur' };
 
