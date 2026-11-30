@@ -106,6 +106,7 @@ router.put('/:id/annuler-acheteur', auth, orderCtrl.annulerCommandeParAcheteur);
 //   - récupère la facture du colis vendeur identifié par colisGroupId
 //   - l’acheteur peut consulter la facture de chacun de ses colis vendeur
 //   - un vendeur ne peut télécharger que la facture de son propre colis
+// Query facultative : role=client|vendeur (client par défaut).
 //
 // Ce téléchargement est utile pour l’export de la facture PDF.
 router.get('/:colisGroupId/invoice', auth, orderCtrl.downloadInvoice);

@@ -6,6 +6,27 @@ const Expedition = require('../models/expedition'); // Import du modèle d'expé
 const { genererCodeColisPro } = require('../utilitaire/generercodecolis'); // Importation de la fonction de génération d'ID de colis
 const PDFDocument = require('pdfkit');// Importation de PDFKit pour la génération de factures PDF
 const { TAUX_USD_EN_CDF } = require('../utilitaire/tauxdechange'); // Taux de conversion d’un dollar en francs congolais
+const {
+    createOrderSchema,
+    annulerCommandeParVendeurParamsSchema,
+    annulerCommandeParVendeurBodySchema,
+    annulerCommandeParAcheteurParamsSchema,
+    annulerCommandeParAcheteurBodySchema,
+    downloadInvoiceParamsSchema,
+    downloadInvoiceQuerySchema,
+    updateColisStatutParamsSchema,
+    updateColisStatutBodySchema,
+    updateStatutParamsSchema,
+    updateStatutBodySchema
+} = require('../zodeschema/order');
+
+const repondreErreurValidation = (res, error) => res.status(400).json({
+    error: error.issues[0].message,
+    details: error.issues.map(issue => ({
+        champ: issue.path.join("."),
+        message: issue.message
+    }))
+});
 
 // =============================================================
 // ARCHITECTURE DU FICHIER
@@ -440,33 +461,22 @@ const synchroniserExpeditionDepuisColis = async ({ colisGroupId, statutCommande,
 // Ce système est nécessaire car un market-place n’est pas une commande simple
 // d’un seul vendeur. Ici, on sépare les responsabilités pour éviter les bugs.
 const createOrder = async (req, res, next) => {
-    try {
-        // 1) On récupère les produits envoyés par le front.
-        // Le backend accepte deux formats :
-        // - un tableau d’articles : req.body.articles
-        // - ou un seul produit unique : req.body.produitId + req.body.quantite
-        // Cela permet de garder la compatibilité avec les anciens appels front.
-        const articlesToProcess = (Array.isArray(req.body.articles) && req.body.articles.length)
-            ? req.body.articles
-            : (req.body.produitId ? [{ produitId: req.body.produitId, quantite: req.body.quantite || 1 }] : []);
+    // Valider tout le panier et l'adresse avant de commencer à modifier les stocks.
+    const validation = createOrderSchema.safeParse(req.body);
+    if (!validation.success) {
+        return repondreErreurValidation(res, validation.error);
+    }
 
-        if (articlesToProcess.length === 0) {
-            return res.status(400).json({ error: 'Aucun article à traiter.' });
-        }
+    const orderData = validation.data;
+
+    try {
+        // Le schéma garantit que le panier contient au moins un article valide.
+        const articlesToProcess = orderData.articles;
 
         // 2) Vérification des informations de livraison obligatoire.
         // Sans commune, quartier, avenue ou téléphone, on refuse l’ordre.
         // C’est une sécurité métier : on ne veut pas enregistrer une commande sans adresse valide.
-        const adresseLivraison = req.body.adresseLivraison;
-        const champsObligatoires = ['commune', 'quartier', 'avenue', 'telephone'];
-        const champsManquants = champsObligatoires.filter(champ => !adresseLivraison || !adresseLivraison[champ]);
-
-        if (champsManquants.length > 0) {
-            return res.status(400).json({
-                error: `Champ(s) obligatoire(s) manquant(s) : ${champsManquants.join(', ')}`,
-                champsManquants
-            });
-        }
+        const adresseLivraison = orderData.adresseLivraison;
 
         // 3) Regroupement par vendeur.
         // On crée une Map() pour faire un tri :
@@ -513,11 +523,10 @@ const createOrder = async (req, res, next) => {
         // Ici on gère deux cas :
         // - les produits simples : le stock est un nombre global sur le produit
         // - les produits avec variantes (ex: S/M/L) : le stock est dans Thing.variantes[].stock
-        // Le client peut envoyer la taille dans plusieurs clés pour rester compatible :
-        // taille, variante, size ou tailleProduit.
+        // Le panier envoie la variante sélectionnée dans le champ "taille".
         for (const art of articlesToProcess) {
-            const quantite = art.quantite && Number(art.quantite) > 0 ? Number(art.quantite) : 1;
-            const tailleSelectionnee = art.taille || art.variante?.taille || art.variante?.size || art.variante || art.size || art.tailleProduit || null;
+            const quantite = art.quantite;
+            const tailleSelectionnee = art.taille;
 
             try {
                 const produit = await Thing.findById(art.produitId);
@@ -628,8 +637,8 @@ const createOrder = async (req, res, next) => {
                 reference: adresseLivraison.reference || '',
                 numeroParcelle: adresseLivraison.numeroParcelle || '',
                 telephone: adresseLivraison.telephone,
-                latitude: adresseLivraison.latitude || null,
-                longitude: adresseLivraison.longitude || null
+                latitude: adresseLivraison.latitude ?? null,
+                longitude: adresseLivraison.longitude ?? null
             }
         });
 
@@ -670,8 +679,13 @@ const createOrder = async (req, res, next) => {
 // Exemple : un vendeur A a 3 produits dans 2 colis différents.
 // Cette fonction renverra seulement ces 2 colis, pas ceux des autres vendeurs.
 const getVendeurOrders = async (req, res) => {
+    const userId = req.auth?.userId;
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        return res.status(401).json({ error: "Identifiant de l'utilisateur authentifié invalide." });
+    }
+
     try {
-        const orders = await Order.find({ 'vendorsOrders.vendeurId': req.auth.userId })
+        const orders = await Order.find({ 'vendorsOrders.vendeurId': userId })
             // La page vendeur utilise le nom, l'image et la description du
             // produit. Sans ce populate, produitInfo ne contient qu'un ObjectId.
             .populate('vendorsOrders.items.produitId')
@@ -681,7 +695,7 @@ const getVendeurOrders = async (req, res) => {
         const colisRegroupes = {};
 
         for (const parentOrder of orders) {
-            const sousCommandesVendeur = (parentOrder.vendorsOrders || []).filter(sub => sub.vendeurId && sub.vendeurId.toString() === req.auth.userId.toString());
+            const sousCommandesVendeur = (parentOrder.vendorsOrders || []).filter(sub => sub.vendeurId && sub.vendeurId.toString() === userId.toString());
 
             for (const sousCommande of sousCommandesVendeur) {
                 const idGroupe = sousCommande.colisGroupId || `SANS-COLIS-${parentOrder._id}`;
@@ -746,18 +760,28 @@ const getVendeurOrders = async (req, res) => {
 //
 // C’est une zone sensible, donc on protège l’accès avec des conditions strictes.
 const updateColisStatut = async (req, res, next) => {
+    // Rejeter les paramètres et le statut invalides avant d'ouvrir une session MongoDB.
+    const paramsValidation = updateColisStatutParamsSchema.safeParse(req.params);
+    if (!paramsValidation.success) {
+        return repondreErreurValidation(res, paramsValidation.error);
+    }
+
+    const bodyValidation = updateColisStatutBodySchema.safeParse(req.body);
+    if (!bodyValidation.success) {
+        return repondreErreurValidation(res, bodyValidation.error);
+    }
+
+    const { colisGroupId } = paramsValidation.data;
+    const { statut: nouveauStatut, notesLivreur = '', codeOtp, otpLivraison } = bodyValidation.data;
     const session = await mongoose.startSession();
 
     try {
-        const { colisGroupId } = req.params;
-        const nouveauStatut = req.body.statut;
         const idUtilisateurConnecte = req.auth.userId;
         const roleUtilisateur = req.auth?.role;
 
         const statutNorm = (nouveauStatut || '').toLowerCase().trim();
         const estLivreur = roleUtilisateur === 'livreur' || roleUtilisateur === 'admin';
         const idUtilisateurConnecteString = idUtilisateurConnecte?.toString();
-        const notesLivreur = (req.body?.notesLivreur || '').toString().trim();
 
         if (statutNorm === 'en cours' || statutNorm === 'encours' || statutNorm === 'en-cours') {
             if (roleUtilisateur !== 'vendeur') {
@@ -822,7 +846,7 @@ const updateColisStatut = async (req, res, next) => {
                 return res.status(403).json({ error: "🛑 Sécurité : Seul un livreur peut passer un colis au statut 'livrée'." });
             }
 
-            const otpEnvoyeParLivreur = (req.body.codeOtp || req.body.otpLivraison || '').toString().trim();
+            const otpEnvoyeParLivreur = codeOtp || otpLivraison || '';
             if (!otpEnvoyeParLivreur || otpEnvoyeParLivreur !== codeOtpColis) {
                 await session.abortTransaction();
                 session.endSession();
@@ -906,14 +930,25 @@ const updateColisStatut = async (req, res, next) => {
 // Compatibilité pour les commandes mono-colis : le statut est toujours modifié
 // au niveau de la sous-commande vendeur.
 const updateStatut = async (req, res, next) => {
+    // Valider la commande et le payload avant de rechercher la commande en base.
+    const paramsValidation = updateStatutParamsSchema.safeParse(req.params);
+    if (!paramsValidation.success) {
+        return repondreErreurValidation(res, paramsValidation.error);
+    }
+
+    const bodyValidation = updateStatutBodySchema.safeParse(req.body);
+    if (!bodyValidation.success) {
+        return repondreErreurValidation(res, bodyValidation.error);
+    }
+
     try {
-        const commande = await Order.findById(req.params.id).select('vendorsOrders.colisGroupId');
+        const commande = await Order.findById(paramsValidation.data.id).select('vendorsOrders.colisGroupId');
         if (!commande) {
             return res.status(404).json({ error: 'Commande introuvable.' });
         }
 
         const sousCommandes = commande.vendorsOrders || [];
-        const colisGroupId = req.body?.colisGroupId
+        const colisGroupId = bodyValidation.data.colisGroupId
             || (sousCommandes.length === 1 ? sousCommandes[0].colisGroupId : null);
 
         if (!colisGroupId || !sousCommandes.some(sousCommande => sousCommande.colisGroupId === colisGroupId)) {
@@ -923,6 +958,7 @@ const updateStatut = async (req, res, next) => {
         }
 
         req.params.colisGroupId = colisGroupId;
+        req.body = bodyValidation.data;
         return await updateColisStatut(req, res, next);
     } catch (error) {
         console.error('Erreur lors de la mise à jour du statut de la commande :', error);
@@ -936,8 +972,13 @@ const updateStatut = async (req, res, next) => {
 // Cette fonction sert à l’acheteur connecté pour voir toutes ses commandes.
 // Elle ne renvoie pas les sous-commandes de vente, uniquement les commandes de son compte.
 const getAcheteurOrders = async (req, res) => {
+    const userId = req.auth?.userId;
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        return res.status(401).json({ error: "Identifiant de l'utilisateur authentifié invalide." });
+    }
+
     try {
-        const orders = await Order.find({ acheteurId: req.auth.userId })
+        const orders = await Order.find({ acheteurId: userId })
             // Le frontend affiche les produits de chaque sous-commande vendeur.
             .populate('vendorsOrders.items.produitId')
             // Le nom de boutique est affiché dans l’en-tête de chaque colis vendeur.
@@ -975,8 +1016,22 @@ const getAcheteurOrders = async (req, res) => {
 //
 // Cette règle évite les annulations imprudentes et les incohérences de stock.
 const annulerCommandeParVendeur = async (req, res, next) => {
+    // Valider les identifiants avant toute recherche de commande en base.
+    const paramsValidation = annulerCommandeParVendeurParamsSchema.safeParse(req.params);
+    if (!paramsValidation.success) {
+        return repondreErreurValidation(res, paramsValidation.error);
+    }
+
+    const bodyValidation = annulerCommandeParVendeurBodySchema.safeParse(req.body ?? {});
+    if (!bodyValidation.success) {
+        return repondreErreurValidation(res, bodyValidation.error);
+    }
+
+    const { id } = paramsValidation.data;
+    const { colisGroupId, itemId, produitId } = bodyValidation.data;
+
     try {
-        const commande = await Order.findOne({ _id: req.params.id });
+        const commande = await Order.findOne({ _id: id });
         
         if (!commande) {
             return res.status(404).json({ error: "Commande introuvable !" });
@@ -989,9 +1044,6 @@ const annulerCommandeParVendeur = async (req, res, next) => {
         // pouvoir annuler uniquement l'article cliqué, sans annuler les
         // autres articles du même colis ou les colis des autres vendeurs.
         const vendeurIdConnecte = req.auth.userId?.toString();
-        const colisGroupId = req.body?.colisGroupId;
-        const itemId = req.body?.itemId;
-        const produitId = req.body?.produitId;
 
         if (Array.isArray(commande.vendorsOrders) && commande.vendorsOrders.length > 0) {
             const sousCommandesDuVendeur = commande.vendorsOrders.filter(sousCommande =>
@@ -1123,8 +1175,22 @@ const annulerCommandeParVendeur = async (req, res, next) => {
 //
 // Si la commande est déjà traitée ou livrée, il faut utiliser un autre flux.
 const annulerCommandeParAcheteur = async (req, res, next) => {
+    // Valider les identifiants avant toute recherche de commande en base.
+    const paramsValidation = annulerCommandeParAcheteurParamsSchema.safeParse(req.params);
+    if (!paramsValidation.success) {
+        return repondreErreurValidation(res, paramsValidation.error);
+    }
+
+    const bodyValidation = annulerCommandeParAcheteurBodySchema.safeParse(req.body ?? {});
+    if (!bodyValidation.success) {
+        return repondreErreurValidation(res, bodyValidation.error);
+    }
+
+    const { id } = paramsValidation.data;
+    const { colisGroupId, itemId, produitId } = bodyValidation.data;
+
     try {
-        const commande = await Order.findOne({ _id: req.params.id });
+        const commande = await Order.findOne({ _id: id });
         
         if (!commande) {
             return res.status(404).json({ error: "Commande introuvable !" });
@@ -1136,7 +1202,6 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
 
         // Dans le nouveau modèle, chaque article a son propre statut d’annulation,
         // tandis que le statut du colis vendeur continue de gérer le flux logistique.
-        const colisGroupId = req.body?.colisGroupId;
         if (colisGroupId) {
             const sousCommande = (commande.vendorsOrders || []).find(
                 sous => sous.colisGroupId === colisGroupId
@@ -1154,13 +1219,13 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
 
             // L’interface envoie l’identifiant du sous-document d’article. Le fallback
             // produitId sert aux anciennes versions du frontend, en prenant le premier match.
-            let article = req.body?.itemId
-                ? sousCommande.items.id(req.body.itemId)
+            let article = itemId
+                ? sousCommande.items.id(itemId)
                 : null;
 
-            if (!article && req.body?.produitId) {
+            if (!article && produitId) {
                 article = sousCommande.items.find(item =>
-                    item.produitId?.toString() === req.body.produitId.toString()
+                    item.produitId?.toString() === produitId
                     && !['annulée', 'annulée par acheteur'].includes(item.statut)
                 );
             }
@@ -1249,13 +1314,26 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
 //
 // C’est important pour la confidentialité et l’organisation des données.
 const downloadInvoice = async (req, res) => {
+    // Valider l'identifiant du colis et le rôle de facture avant la requête en base.
+    const paramsValidation = downloadInvoiceParamsSchema.safeParse(req.params);
+    if (!paramsValidation.success) {
+        return repondreErreurValidation(res, paramsValidation.error);
+    }
+
+    const queryValidation = downloadInvoiceQuerySchema.safeParse(req.query);
+    if (!queryValidation.success) {
+        return repondreErreurValidation(res, queryValidation.error);
+    }
+
+    const { colisGroupId } = paramsValidation.data;
+    const { role: roleDemande } = queryValidation.data;
+
     try {
         const userIdConnecte = req.auth.userId.toString();
-        const roleDemande = req.query.role === 'vendeur' ? 'vendeur' : 'client';
 
         // Le colisGroupId identifie la sous-commande d’un vendeur. L’acheteur
         // et le vendeur obtiennent donc le PDF du même colis, jamais le panier complet.
-        const parentOrder = await Order.findOne({ 'vendorsOrders.colisGroupId': req.params.colisGroupId })
+        const parentOrder = await Order.findOne({ 'vendorsOrders.colisGroupId': colisGroupId })
             .populate('acheteurId', 'nom prenom email')
             .populate('vendorsOrders.items.produitId');
 
@@ -1264,7 +1342,7 @@ const downloadInvoice = async (req, res) => {
         }
 
         const vendorSubOrders = (parentOrder.vendorsOrders || [])
-            .filter(sub => sub.colisGroupId === req.params.colisGroupId);
+            .filter(sub => sub.colisGroupId === colisGroupId);
         if (!vendorSubOrders.length) {
             return res.status(404).json({ error: 'Facture introuvable.' });
         }
@@ -1320,7 +1398,7 @@ const downloadInvoice = async (req, res) => {
         }
 
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename=Facture-${req.params.colisGroupId}.pdf`);
+        res.setHeader('Content-Disposition', `attachment; filename=Facture-${colisGroupId}.pdf`);
 
         const doc = new PDFDocument({ size: 'A4', margin: 50 });
         doc.pipe(res);
@@ -1330,7 +1408,7 @@ const downloadInvoice = async (req, res) => {
 
         doc.fillColor('#1a365d').fontSize(20).text('FACTURE', 400, 50, { align: 'right' });
         doc.fillColor('#2d3748').fontSize(10)
-            .text(`N° Colis : #${req.params.colisGroupId}`, 400, 75, { align: 'right' })
+            .text(`N° Colis : #${colisGroupId}`, 400, 75, { align: 'right' })
             .text(`Date : ${new Date(parentOrder.createdAt).toLocaleDateString('fr-FR')}`, 400, 90, { align: 'right' });
 
         doc.moveTo(50, 120).lineTo(550, 120).strokeColor('#e2e8f0').lineWidth(1).stroke();
