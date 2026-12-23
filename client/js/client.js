@@ -213,7 +213,7 @@ function afficherProduits(produits) {
                         <i class="fa-solid fa-circle-info"></i>
                         <span>Détails</span>
                     </button>
-                    <p class="stock-info" style="color: ${estEpuise ? 'red' : 'green'}; font-size: 0.85rem;">
+                    <p class="stock-info ${estEpuise ? 'stock-info--unavailable' : 'stock-info--available'}">
                         ${estEpuise ? '❌ Rupture de stock' : ` disponibles`}
                     </p>
 

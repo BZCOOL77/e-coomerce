@@ -3,7 +3,11 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        
+        <!-- Polices partagées avec les pages détail et vendeur pour garder une identité cohérente. -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
      <!-- 1. Feuilles de style CSS (Toujours dans le <head>) -->
      <link rel="stylesheet" href="../css/client.css">
      <!-- Font Awesome pour les icônes -->
@@ -27,8 +31,17 @@
 
         <header>
             <div class="header-brand">
-                <h1>NSOKO</h1>
+                <h1 class="brand-logo">
+                    <img src="../icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+                </h1>
                 <h2>meilleur experience shopping en ligne</h2>
+            </div>
+
+            <div id="header-search" class="header-search">
+                <div class="search">
+                    <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+                    <input type="text" id="search-input" onkeyup="filtrerAvecDebounce()" placeholder="Rechercher des produits...">
+                </div>
             </div>
 
             <div id="bloc-devenir-vendeur" style="display: none;">
@@ -38,25 +51,19 @@
             </div>
 
             <div class="header-actions">
-                <!-- Menu déroulant du header.
-                     Pour ajouter un autre élément dans ce menu, il suffit de rajouter
-                     un nouveau lien .menu-link dans le bloc .menu-dropdown. -->
+                <!-- Le menu regroupe les liens secondaires et reçoit la navigation sur mobile. -->
                 <div class="header-menu">
-                    <button class="menu-trigger" type="button" aria-expanded="false" aria-controls="menu-favoris" aria-label="Ouvrir le menu">
+                    <button class="menu-trigger" type="button" aria-expanded="false" aria-controls="menu-principal" aria-label="Ouvrir le menu de navigation">
                         <i class="fa-solid fa-bars"></i>
                     </button>
 
-                    <div id="menu-favoris" class="menu-dropdown" hidden>
+                    <div id="menu-principal" class="menu-dropdown" hidden>
+                        <!-- client.js y déplace la navigation existante sur les écrans mobiles. -->
+                        <div id="menu-navigation-mobile"></div>
                         <a href="mawishlist.html" class="menu-link">
                             <i class="fa-solid fa-heart"></i>
                             <span>Ma wishlist</span>
                         </a>
-                        <!-- Exemple : ajouter un autre élément ici
-                        <a href="autre-page.html" class="menu-link">
-                            <i class="fa-solid fa-user"></i>
-                            <span>Mon autre page</span>
-                        </a>
-                        -->
                     </div>
                 </div>
 
@@ -76,7 +83,9 @@
         
 
         <section id="navbarre">
-            <nav>
+            <!-- Cet emplacement permet de restaurer la navigation dans la barre sur ordinateur. -->
+            <div id="navbarre-nav-placeholder" hidden></div>
+            <nav aria-label="Navigation principale">
                 <button id="tous-les-produits" class="tous-les-produits">
                     <i class="fa-solid fa-house"></i>
                     <span>Accueil</span>
@@ -98,11 +107,6 @@
                
 
             </nav>
-            <div class="search">
-                <input type="text" id="search-input" onkeyup="filtrerAvecDebounce()" placeholder="Rechercher des produits...">
-            
-            </div>
-        
         <div class="bouton-categorie">
             <button onclick="chargerProduits('', event)" class="active">Tous</button>
             <button onclick="chargerProduits('Électronique', event)">📱 Électronique</button>
@@ -239,10 +243,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const boutonProfil = document.getElementById('monprofile');
     if (boutonProfil) boutonProfil.addEventListener('click', ouvrirProfil);
 
+    // On déplace la navigation existante sur mobile pour éviter de dupliquer ses boutons.
+    const navigationPrincipale = document.querySelector('#navbarre nav');
+    const destinationNavigationMobile = document.getElementById('menu-navigation-mobile');
+    const emplacementNavigationDesktop = document.getElementById('navbarre-nav-placeholder');
+    const largeurMobile = window.matchMedia('(max-width: 768px)');
+
+    const adapterEmplacementNavigation = () => {
+        if (!navigationPrincipale || !destinationNavigationMobile || !emplacementNavigationDesktop) return;
+
+        if (largeurMobile.matches) {
+            if (navigationPrincipale.parentElement !== destinationNavigationMobile) {
+                destinationNavigationMobile.appendChild(navigationPrincipale);
+            }
+        } else if (navigationPrincipale.parentElement !== emplacementNavigationDesktop.parentElement) {
+            emplacementNavigationDesktop.after(navigationPrincipale);
+        }
+    };
+
+    adapterEmplacementNavigation();
+    largeurMobile.addEventListener('change', adapterEmplacementNavigation);
+
     // MENU DÉROULANT DU HEADER
-    // Cette logique est générique pour tous les menus du header.
-    // Si tu veux ajouter un nouvel élément plus tard, il suffit de créer
-    // un nouveau .menu-link à l'intérieur du .menu-dropdown correspondant.
+    // Le même menu conserve la wishlist sur ordinateur et ajoute la navigation sur mobile.
     const headerMenus = document.querySelectorAll('.header-menu');
 
     headerMenus.forEach((menu) => {
@@ -257,6 +280,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const isOpen = dropdown.hidden === false;
             dropdown.hidden = isOpen;
             trigger.setAttribute('aria-expanded', String(!isOpen));
+            trigger.setAttribute('aria-label', isOpen ? 'Ouvrir le menu de navigation' : 'Fermer le menu de navigation');
+
+            const icon = trigger.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('fa-bars', isOpen);
+                icon.classList.toggle('fa-xmark', !isOpen);
+            }
         });
     });
 
@@ -274,6 +304,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (shouldClose) {
                 dropdown.hidden = true;
                 trigger.setAttribute('aria-expanded', 'false');
+                trigger.setAttribute('aria-label', 'Ouvrir le menu de navigation');
+
+                const icon = trigger.querySelector('i');
+                if (icon) {
+                    icon.classList.add('fa-bars');
+                    icon.classList.remove('fa-xmark');
+                }
             }
         });
     });
@@ -288,10 +325,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnClose) btnClose.addEventListener('click', fermerProfil);
     if (btnCloseFooter) btnCloseFooter.addEventListener('click', fermerProfil);
-    if (btnLogout) btnLogout.addEventListener('click', () => {
+    if (btnLogout) btnLogout.addEventListener('click', async () => {
         localStorage.removeItem('token');
         // UX : on ferme la modale et on recharge pour remettre l'état anonyme
-        fermerProfil();
+        await fermerProfil();
         location.reload();
     });
     if (btnModifierInfo) btnModifierInfo.addEventListener('click', () => {
@@ -308,6 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
   
 let focusableElements = [];//on garde la liste des éléments focusables dans la modale pour le trap
 let handleKeydown = null;//on garde la référence de la fonction de gestion du keydown pour pouvoir la retirer
+let fermetureProfilEnCours = null;
 
 async function ouvrirProfil() {
     const modal = document.getElementById('profil-modal');
@@ -322,10 +360,15 @@ async function ouvrirProfil() {
         return;
     }
 
+    if (fermetureProfilEnCours) await fermetureProfilEnCours;
+
     lastFocusedElement = document.activeElement;
 
     if (modal) {
+        modal.classList.remove('is-closing');
+        modal.classList.remove('is-opening');
         modal.style.display = 'flex';
+        modal.classList.add('is-opening');
         modal.removeAttribute('aria-hidden');
         document.body.style.overflow = 'hidden';
         // reset states
@@ -456,21 +499,59 @@ function onOutsideClick(e) {
 
 function fermerProfil() {
     const modal = document.getElementById('profil-modal');
-    if (!modal) return;
-    modal.style.display = 'none';
-    modal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = 'auto';
+    if (!modal || getComputedStyle(modal).display === 'none') return Promise.resolve();
+    if (fermetureProfilEnCours) return fermetureProfilEnCours;
 
-    // cleanup listeners
-    modal.removeEventListener('click', onOutsideClick);
-    if (handleKeydown) document.removeEventListener('keydown', handleKeydown);
-    handleKeydown = null;
+    modal.classList.remove('is-opening');
+    modal.classList.add('is-closing');
 
-    // restore focus
-    if (lastFocusedElement) {
-        try { lastFocusedElement.focus(); } catch (e) {}
-        lastFocusedElement = null;
+    let closeTimeoutId = null;
+    let onCloseAnimationEnd = null;
+    let finalizeClose = null;
+
+    fermetureProfilEnCours = new Promise((resolve) => {
+        finalizeClose = () => {
+            if (closeTimeoutId !== null) window.clearTimeout(closeTimeoutId);
+            if (onCloseAnimationEnd) modal.removeEventListener('animationend', onCloseAnimationEnd);
+
+            modal.classList.remove('is-closing');
+            modal.style.display = 'none';
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = 'auto';
+
+            // Nettoie les écouteurs liés à la modale après la fermeture animée.
+            modal.removeEventListener('click', onOutsideClick);
+            if (handleKeydown) document.removeEventListener('keydown', handleKeydown);
+            handleKeydown = null;
+
+            if (lastFocusedElement) {
+                try { lastFocusedElement.focus(); } catch (e) {}
+                lastFocusedElement = null;
+            }
+
+            fermetureProfilEnCours = null;
+            resolve();
+        };
+
+        onCloseAnimationEnd = (event) => {
+            if (event.target === modal && event.animationName === 'profile-backdrop-exit') {
+                finalizeClose();
+            }
+        };
+    });
+
+    modal.addEventListener('animationend', onCloseAnimationEnd);
+
+    const prefereMouvementReduit = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefereMouvementReduit) {
+        finalizeClose();
+    } else {
+        closeTimeoutId = window.setTimeout(finalizeClose, 260);
     }
+
+    return fermetureProfilEnCours;
 }
 
 
