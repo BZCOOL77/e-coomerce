@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <title>Nos Vendeurs | NSOKO</title>
     <script src="../js/url.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="../css/parvendeur.css">
 
    
@@ -13,15 +14,21 @@
     
     <header>
         <div class="header-inner">
-            <div class="brand-block">
-                <p class="eyebrow">Marketplace</p>
-                <h1>NSOKO</h1>
-                <h2>Découvrez nos boutiques partenaires</h2>
+            <a class="brand-block" href="../html/client.html" aria-label="Retour au catalogue NSOKO">
+                <img class="brand-logo" src="../icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+                <span class="brand-slogan">meilleur experience shopping en ligne</span>
+            </a>
+
+            <div class="header-heading">
+                <h1>Nos vendeurs</h1>
             </div>
 
-            <div class="header-actions">
-                <button id="refresh-vendeurs" class="btn-refresh">🔄 Actualiser la liste</button>
-                <p id="retour-acueil"><a class="client-return-link" href="../html/client.html">Retour à l'accueil</a></p>
+            <div class="header-actions" aria-label="Actions de la page">
+                <button id="refresh-vendeurs" class="btn-refresh" type="button">
+                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+                    Actualiser la liste
+                </button>
+                <a id="retour-acueil" class="client-return-link" href="../html/client.html">Retour à l'accueil</a>
             </div>
         </div>
     </header>
@@ -78,18 +85,22 @@
             // On génère une carte pour chaque vendeur
             // Au clic, on envoie le client vers client.html avec l'ID du vendeur en paramètre URL
             const photoBoutique = vendeur.boutique?.photoBoutique?.trim();
-            const imageParDefaut = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360"%3E%3Crect width="600" height="360" fill="%23eee"/%3E%3Ctext x="300" y="190" text-anchor="middle" font-family="Arial" font-size="28" fill="%23666"%3EBoutique%3C/text%3E%3C/svg%3E';
+            const imageParDefaut = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360"><rect width="600" height="360" fill="#f4f2ed"/><path d="M205 150h190l-16-55H221z" fill="#e8dfd1"/><path d="M221 150v102h158V150" fill="none" stroke="#b8aa95" stroke-width="8"/><rect x="260" y="188" width="80" height="64" rx="4" fill="#fff"/><text x="300" y="302" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" fill="#667085">Boutique partenaire</text></svg>'
+            )}`;
             const imageBoutique = photoBoutique || imageParDefaut;
 
             container.innerHTML += `
                 <div class="vendeur-card">
                     <img class="photo-boutique" src="${imageBoutique}" alt="Photo de la boutique ${vendeur.boutique?.nomBoutique || vendeur.nom}" onerror="this.src='${imageParDefaut}'; this.onerror=null;">
-                    <h3>${vendeur.boutique?.nomBoutique || 'Boutique non renseignée'}</h3>
-                    <h3>${vendeur.nom}</h3>
-                    <p style="color: #666; font-size: 0.9rem;">${vendeur.email}</p>
-                    <a href="page-du-vendeur.html?vendeurId=${encodeURIComponent(vendeur._id)}" class="btn-voir-boutique">
-                        Visiter la boutique
-                    </a>
+                    <div class="vendeur-card__content">
+                        <h3 class="vendeur-card__title">${vendeur.boutique?.nomBoutique || 'Boutique non renseignée'}</h3>
+                        <p class="vendeur-card__seller"><i class="fa-solid fa-user" aria-hidden="true"></i>${vendeur.nom}</p>
+                        <p class="vendeur-card__email"><i class="fa-solid fa-envelope" aria-hidden="true"></i>${vendeur.email}</p>
+                        <a href="page-du-vendeur.html?vendeurId=${encodeURIComponent(vendeur._id)}" class="btn-voir-boutique">
+                            Visiter la boutique
+                        </a>
+                    </div>
                 </div>
             `;
         });

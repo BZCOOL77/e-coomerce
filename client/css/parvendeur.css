@@ -63,11 +63,8 @@ img {
    ========================================================= */
 header {
     position: relative;
-    padding: calc(36px + env(safe-area-inset-top)) var(--gutter) 56px;
-    background:
-        radial-gradient(circle at 15% 15%, rgba(245, 158, 11, 0.28), transparent 50%),
-        radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.16), transparent 45%),
-        linear-gradient(135deg, var(--primary) 0%, var(--primary-soft) 100%);
+    padding: calc(18px + env(safe-area-inset-top)) var(--gutter) 34px;
+    background: #0B0F1A;
     color: #fff;
     overflow: hidden;
 }
@@ -75,11 +72,11 @@ header {
 .header-inner {
     position: relative;
     z-index: 1;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    justify-content: center;
-    gap: 18px;
+    justify-items: center;
+    gap: 12px;
     max-width: 1200px;
     margin: 0 auto;
     text-align: center;
@@ -89,22 +86,32 @@ header {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 2px;
+    max-width: 100%;
+    color: inherit;
+    text-decoration: none;
 }
 
-.eyebrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: rgba(255, 255, 255, 0.85);
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+.brand-logo {
+    display: block;
+    width: clamp(140px, 38vw, 170px);
+    height: 44px;
+    object-fit: cover;
+    object-position: center;
+}
+
+.brand-slogan {
+    max-width: 100%;
+    color: rgba(255, 255, 255, 0.76);
+    font-size: 0.64rem;
+    font-weight: 500;
+    letter-spacing: 0.025em;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.header-heading {
+    min-width: 0;
 }
 
 header::after {
@@ -113,39 +120,25 @@ header::after {
     bottom: -1px;
     left: 0;
     width: 100%;
-    height: 28px;
+    height: 24px;
     background: var(--bg);
     clip-path: ellipse(60% 100% at 50% 100%);
 }
 
 header h1 {
     font-family: 'Playfair Display', serif;
-    font-size: clamp(2rem, 9vw, 3.8rem);
+    font-size: clamp(1.55rem, 5vw, 2.5rem);
     font-weight: 700;
-    letter-spacing: clamp(4px, 2vw, 9px);
-    line-height: 1.1;
-    margin: 0;
-    padding-left: clamp(4px, 2vw, 9px);
-}
-
-header h1::first-letter {
-    color: var(--accent);
-}
-
-header h2 {
-    font-size: clamp(0.9rem, 3.6vw, 1.25rem);
-    font-weight: 400;
-    color: #cbd5e1;
-    letter-spacing: 0.5px;
-    max-width: 32ch;
+    line-height: 1.15;
     margin: 0;
 }
 
 .header-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+    width: min(100%, 360px);
 }
 
 /* Bouton Actualiser : pleine largeur sur mobile */
@@ -153,19 +146,19 @@ header h2 {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 4px;
     width: 100%;
-    max-width: 320px;
     min-height: var(--tap);
-    padding: 12px 24px;
+    padding: 8px 6px;
     font-family: inherit;
-    font-size: 0.95rem;
+    font-size: 0.72rem;
     font-weight: 500;
     color: #fff;
     background: rgba(255, 255, 255, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 50px;
     cursor: pointer;
+    white-space: nowrap;
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
     transition: var(--transition);
@@ -179,6 +172,11 @@ header h2 {
     transform: scale(0.97);
 }
 
+.btn-refresh i {
+    font-size: 0.9rem;
+    line-height: 1;
+}
+
 /* Lien retour : zone tactile large */
 #retour-acueil {
     margin: 0;
@@ -187,22 +185,31 @@ header h2 {
 .client-return-link {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    width: 100%;
     min-height: var(--tap);
-    padding: 0 8px;
-    color: #cbd5e1;
+    padding: 0 6px;
+    color: #fff;
     text-decoration: none;
-    font-size: 0.92rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 14px;
     transition: var(--transition);
 }
 
 .client-return-link::before {
-    content: "← ";
-    margin-right: 6px;
+    content: "←";
+    margin-right: 8px;
     color: var(--accent);
 }
 
-.client-return-link:active {
-    color: #fff;
+.brand-block:focus-visible,
+.btn-refresh:focus-visible,
+.client-return-link:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
 }
 
 /* =========================================================
@@ -329,10 +336,10 @@ main {
     display: flex;
     flex-direction: column;
     background: var(--card-bg);
-    border-radius: var(--radius);
+    border-radius: 22px;
     overflow: hidden;
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-sm);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
     transition: var(--transition);
     animation: fadeUp 0.55s ease both;
 }
@@ -358,10 +365,10 @@ main {
 /* Image : ratio fixe, pas de saut de mise en page */
 .photo-boutique {
     width: 100%;
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 16 / 9;
     object-fit: cover;
-    background: #eee;
-    transition: transform 0.7s ease;
+    background: #f4f2ed;
+    transition: transform 0.55s ease;
 }
 
 /* Dégradé sur l'image (suit le même ratio) */
@@ -376,57 +383,56 @@ main {
     pointer-events: none;
 }
 
-/* Badge (honnête : "partenaire", pas "vérifié") */
-.vendeur-card::after {
-    content: "★ Boutique partenaire";
-    position: absolute;
-    top: 12px;
-    left: 12px;
+.vendeur-card__content {
+    position: relative;
     z-index: 2;
-    padding: 5px 12px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.3px;
-    color: var(--primary);
-    background: var(--accent);
-    border-radius: 50px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 1.15rem 1.15rem 1.1rem;
+    background: linear-gradient(180deg, #fff 0%, #fffefa 100%);
 }
 
-/* Nom de la boutique */
-.vendeur-card h3:nth-of-type(1) {
-    font-family: 'Playfair Display', serif;
-    font-size: 1.3rem;
+.vendeur-card__title {
+    margin: 0;
+    color: var(--primary);
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(1.2rem, 1.5vw, 1.4rem);
     font-weight: 700;
-    line-height: 1.25;
-    color: var(--primary);
-    padding: 18px 18px 0;
+    line-height: 1.3;
     overflow-wrap: anywhere;
 }
 
-/* Nom du vendeur */
-.vendeur-card h3:nth-of-type(2) {
-    font-size: 0.9rem;
-    font-weight: 500;
+.vendeur-card__seller,
+.vendeur-card__email {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.55rem;
+    overflow-wrap: anywhere;
+}
+
+.vendeur-card__seller {
+    margin: 0.75rem 0 0;
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.vendeur-card__email {
+    margin: 0.45rem 0 0;
+    color: var(--text-light);
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.5;
+}
+
+.vendeur-card__seller i,
+.vendeur-card__email i {
+    flex: 0 0 16px;
     color: var(--accent-dark);
-    padding: 4px 18px 0;
-    overflow-wrap: anywhere;
-}
-
-.vendeur-card h3:nth-of-type(2)::before {
-    content: "👤 ";
-}
-
-/* Email */
-.vendeur-card p {
-    padding: 6px 18px 0;
-    font-size: 0.85rem !important;
-    color: var(--text-light) !important;
-    overflow-wrap: anywhere;
-}
-
-.vendeur-card p::before {
-    content: "✉ ";
+    font-size: 0.8rem;
+    text-align: center;
 }
 
 /* Bouton Visiter + toute la carte devient cliquable */
@@ -436,29 +442,23 @@ main {
     justify-content: center;
     gap: 6px;
     min-height: var(--tap);
-    margin: 18px;
-    margin-top: auto; /* colle le bouton en bas, cartes alignées */
-    padding: 12px 20px;
+    margin-top: auto;
+    padding: 11px 16px;
     text-align: center;
     text-decoration: none;
-    font-size: 0.95rem;
+    font-size: 0.88rem;
     font-weight: 600;
     letter-spacing: 0.3px;
     color: #fff;
-    background: var(--primary);
-    border-radius: 12px;
+    background: linear-gradient(135deg, #0b0f1a 0%, #1e293b 100%);
+    border-radius: 14px;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
     transition: var(--transition);
     touch-action: manipulation;
 }
 
-/* Espace au-dessus du bouton si le contenu est court */
-.vendeur-card p + .btn-voir-boutique {
-    margin-top: 18px;
-}
-
-.vendeur-card {
-    /* garantit un espace même avec margin-top:auto */
-    padding-bottom: 0;
+.vendeur-card__email + .btn-voir-boutique {
+    margin-top: 1.1rem;
 }
 
 /* Lien étendu : toute la carte est tappable */
@@ -512,8 +512,7 @@ main {
 @media (max-width: 360px) {
     :root { --gutter: 12px; }
 
-    .vendeur-card h3:nth-of-type(1) { font-size: 1.15rem; }
-    .vendeur-card::after { font-size: 0.65rem; padding: 4px 10px; }
+    .vendeur-card__title { font-size: 1.15rem; }
 }
 
 /* =========================================================
@@ -523,30 +522,55 @@ main {
     :root { --gutter: 24px; }
 
     header {
-        padding-top: calc(52px + env(safe-area-inset-top));
-        padding-bottom: 64px;
+        padding-top: calc(24px + env(safe-area-inset-top));
+        padding-bottom: 38px;
     }
 
     .header-inner {
-        flex-direction: row;
-        align-items: flex-end;
-        justify-content: space-between;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "brand actions"
+            "heading heading";
+        align-items: center;
+        justify-items: stretch;
         text-align: left;
     }
 
     .brand-block {
+        grid-area: brand;
         align-items: flex-start;
+        justify-self: start;
+    }
+
+    .brand-logo {
+        width: clamp(145px, 20vw, 180px);
+        height: 54px;
+        object-position: left center;
+    }
+
+    .brand-slogan {
+        text-align: left;
+    }
+
+    .header-heading {
+        grid-area: heading;
+        text-align: left;
     }
 
     .header-actions {
+        display: flex;
+        flex-direction: column;
+        grid-area: actions;
         align-items: flex-end;
+        justify-self: end;
+        width: 220px;
     }
 
-    header::after { height: 34px; }
+    header::after { height: 28px; }
 
     .btn-refresh {
         width: auto;
-        padding: 12px 32px;
+        padding: 10px 16px;
     }
 
     .vendeurs-grid {
@@ -562,8 +586,31 @@ main {
    ========================================================= */
 @media (min-width: 900px) {
     header {
-        padding-top: 70px;
-        padding-bottom: 76px;
+        padding-top: calc(22px + env(safe-area-inset-top));
+        padding-bottom: 38px;
+    }
+
+    .header-inner {
+        grid-template-columns: minmax(160px, 1fr) minmax(0, 1.5fr) auto;
+        grid-template-areas: "brand heading actions";
+        gap: clamp(1rem, 3vw, 2.5rem);
+        align-items: center;
+    }
+
+    .header-heading {
+        text-align: center;
+    }
+
+    .header-actions {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        width: auto;
+    }
+
+    .btn-refresh,
+    .client-return-link {
+        width: auto;
     }
 
     header::after { height: 40px; }
@@ -575,7 +622,16 @@ main {
 
     main { padding-top: 40px; padding-bottom: 80px; }
 
-    .vendeur-card h3:nth-of-type(1) { font-size: 1.4rem; }
+    .vendeur-card__title { font-size: 1.4rem; }
+}
+
+@media (min-width: 700px) and (max-width: 899px) {
+    .header-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: min(100%, 440px);
+        align-items: stretch;
+    }
 }
 
 /* =========================================================
@@ -601,22 +657,26 @@ main {
         box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4);
     }
 
-    .client-return-link:hover { color: #fff; }
+    .client-return-link:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.16);
+        border-color: rgba(255, 255, 255, 0.35);
+    }
 
     .vendeur-card:hover {
-        transform: translateY(-10px);
+        transform: translateY(-5px);
         box-shadow: var(--shadow-lg);
         border-color: transparent;
     }
 
     .vendeur-card:hover .photo-boutique {
-        transform: scale(1.08);
+        transform: scale(1.04);
     }
 
     .vendeur-card:hover .btn-voir-boutique {
         background: var(--accent);
         color: var(--primary);
-        box-shadow: 0 10px 22px rgba(245, 158, 11, 0.4);
+        box-shadow: 0 8px 18px rgba(245, 158, 11, 0.28);
     }
 
     .vendeur-card:hover .btn-voir-boutique::after {
@@ -624,11 +684,14 @@ main {
     }
 }
 
+.client-return-link:active {
+    transform: scale(0.97);
+}
+
 /* =========================================================
    MODE PAYSAGE SUR TÉLÉPHONE (hauteur réduite)
    ========================================================= */
 @media (max-height: 500px) and (orientation: landscape) {
     header { padding-top: 24px; padding-bottom: 40px; }
-    header h2 { margin-bottom: 14px; }
     .vendeurs-grid { grid-template-columns: repeat(2, 1fr); }
 }

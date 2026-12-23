@@ -6,6 +6,7 @@ let filtreActuel = 'en-cours';
 const CLE_HISTORIQUE_LU = 'mes-commandes-historique-lu';
 // Liste locale des commandes chargées afin de pouvoir marquer l'historique comme lu au clic.
 let commandesAcheteur = [];
+let commandesChargees = false;
 // Statuts qui doivent apparaître dans l'onglet historique.
 const STATUTS_HISTORIQUES = ['annulee', 'annulee par acheteur', 'recue', 'livree', 'echec de livraison'];
 
@@ -48,6 +49,41 @@ function obtenirHistoriqueLu() {
 // Indique si un statut (d'article ou de colis) appartient à l'historique affiché par l'onglet.
 function estStatutHistorique(statut) {
     return STATUTS_HISTORIQUES.includes(normaliserStatut(statut));
+}
+
+function actualiserEtatVideCommandes() {
+    if (!commandesChargees) return;
+
+    const container = document.getElementById('liste-achats');
+    if (!container) return;
+
+    let etatVide = document.getElementById('etat-vide-commandes');
+    if (!etatVide) {
+        container.insertAdjacentHTML('beforeend', `
+            <section id="etat-vide-commandes" class="etat-vide-commandes" aria-live="polite">
+                <div class="etat-vide-icone" aria-hidden="true"></div>
+                <h2></h2>
+                <p></p>
+                <a href="client.html">Découvrir les produits</a>
+            </section>
+        `);
+        etatVide = document.getElementById('etat-vide-commandes');
+    }
+
+    const aucuneCommandeVisible = !Array.from(container.querySelectorAll('.article-ligne-achat'))
+        .some(ligne => ligne.style.display !== 'none');
+    etatVide.hidden = !aucuneCommandeVisible;
+
+    if (aucuneCommandeVisible) {
+        const historique = filtreActuel === 'historique';
+        etatVide.querySelector('.etat-vide-icone').textContent = historique ? '📜' : '📦';
+        etatVide.querySelector('h2').textContent = historique
+            ? "Pas encore d'historique"
+            : 'Aucune commande en cours';
+        etatVide.querySelector('p').textContent = historique
+            ? "Les commandes reçues, terminées ou annulées apparaîtront ici."
+            : "Le suivi de vos commandes apparaîtra ici dès que vous aurez passé un achat.";
+    }
 }
 
 // Actualise le badge historique avec le nombre d'éléments historiques non consultés.
@@ -139,11 +175,15 @@ async function chargerMesAchats() {
             throw new Error('Le serveur a renvoyé un format de commandes inattendu.');
         }
         commandesAcheteur = commandes;
+        commandesChargees = true;
         const container = document.getElementById('liste-achats');
         container.innerHTML = '';
 
         if (!commandes || commandes.length === 0) {
-            container.innerHTML = "<p>Vous n'avez effectué aucun achat pour le moment. 🛍️</p>";
+            actualiserEtatVideCommandes();
+            const badgeAcheteur = document.getElementById('compteur-acheteur');
+            if (badgeAcheteur) badgeAcheteur.style.display = 'none';
+            mettreAJourCompteurHistorique();
             if (loader) loader.style.display = 'none';
             return;
         }
@@ -202,7 +242,7 @@ async function chargerMesAchats() {
                 // Recherche le code OTP associé au colis (si en prise en charge)
                 const codeOtpColis = sousCommande.codeOtp || '';
                 const affichageOtpColis = (normaliserStatut(statutColis) === 'prise en charge' && codeOtpColis)
-                    ? `<span style="display: block; margin-top: 8px; font-weight: 700; color: #2b6cb0;">Code OTP : ${codeOtpColis}</span>`
+                    ? `<span class="colis-otp">Code OTP : ${codeOtpColis}</span>`
                     : '';
 
                 let articlesHtml = '';
@@ -227,19 +267,19 @@ async function chargerMesAchats() {
                         : '';
 
                     articlesHtml += `
-                        <div class="article-ligne-achat" data-statut="${statutArticle}" style="display: flex; gap: 15px; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #e2e8f0; align-items: center;">
-                            <img src="${produit.image || 'placeholder.jpg'}" style="width: 65px; height: 65px; object-fit: cover; border-radius: 8px;">
-                            <div style="flex-grow: 1;">
-                                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
-                                    <h4 style="margin: 0; color: #2d3748; font-size: 1rem;">${produit.nom || 'Article'}</h4>
-                                    <span class="badge statut-${statutArticleNorm.replace(/ /g, '-')}" style="padding: 3px 8px; font-size: 0.75rem; font-weight: 700; border-radius: 12px;">
+                        <div class="article-ligne-achat" data-statut="${statutArticle}">
+                            <img class="article-image" src="${produit.image || 'placeholder.jpg'}" alt="${echapperHTML(produit.nom || 'Article')}">
+                            <div class="article-details">
+                                <div class="article-title-row">
+                                    <h4>${produit.nom || 'Article'}</h4>
+                                    <span class="badge statut-${statutArticleNorm.replace(/ /g, '-')}">
                                         statut : ${statutArticle.toUpperCase()}
                                     </span>
                                 </div>
-                                <p style="margin: 0 0 4px 0; font-size: 0.85rem; color: #718096;">Quantité : ${item.quantite || 1}${affichageTaille} | Prix unitaire : ${prixOriginal.toFixed(2)} ${deviseArticle} | Total TTC : ${totalTTCArticle.toFixed(2)} ${deviseCalcul}</p>
-                                <span style="font-size: 0.85rem; font-weight: 500; color: #4a5568;">${messageSuivi}</span>
+                                <p class="article-meta">Quantité : <span class="numeric-value">${item.quantite || 1}</span>${affichageTaille} | Prix unitaire : <span class="numeric-value">${prixOriginal.toFixed(2)} ${deviseArticle}</span> | Total TTC : <span class="numeric-value numeric-value-total">${totalTTCArticle.toFixed(2)} ${deviseCalcul}</span></p>
+                                <span class="article-tracking">${messageSuivi}</span>
                             </div>
-                            <div class="article-actions" style="display: flex; flex-direction: column; gap: 5px;">
+                            <div class="article-actions">
                                 ${boutonAnnuler}
                             </div>
                         </div>
@@ -248,14 +288,14 @@ async function chargerMesAchats() {
 
                 // Bloc du Colis Vendeur
                 sousCommandesHtml += `
-                    <div class="colis-vendeur-block" data-colis-id="${idColis}" style="margin-bottom: 15px; background: #faf5ff; border: 1px solid #e9d8fd; border-radius: 8px; padding: 15px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #e9d8fd;">
-                            <div>
-                                <span style="font-size: 0.75rem; text-transform: uppercase; color: #805ad5; font-weight: bold;">Colis boutique </span>
-                                <p style="margin: 2px 0; color: #4a5568; font-size: 0.85rem;">Boutique : ${nomBoutiqueHTML}</p>
-                                <h4 style="margin: 0; color: #2d3748; font-size: 0.95rem;">📦 N° Colis : #${idColis.toString().substring(0, 15)}</h4>
+                    <div class="colis-vendeur-block" data-colis-id="${idColis}">
+                        <div class="colis-vendeur-header">
+                            <div class="colis-vendeur-info">
+                                <span class="colis-label">Colis boutique</span>
+                                <p class="colis-store-name">Boutique : ${nomBoutiqueHTML}</p>
+                                <h4 class="colis-number">📦 N° Colis : #<span class="numeric-value">${idColis.toString().substring(0, 15)}</span></h4>
                             </div>
-                            <div>
+                            <div class="colis-actions">
                                 <button onclick="telechargerFacturePDF('${idColis}')" class="btn-pdf">
                                     📥 Facture de ce colis (PDF)
                                 </button>
@@ -271,15 +311,15 @@ async function chargerMesAchats() {
 
             // Container principal du panier d'achat
             container.innerHTML += `
-                <div class="commande-card-wrapper" style="margin-bottom: 25px; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.02);">
-                    <div class="commande-header" style="background: #f8fafc; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #edf2f7;">
-                        <div>
-                            <span style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; color: #a0aec0; font-weight: bold;">Commande Groupée</span>
-                            <h3 style="margin: 2px 0 5px 0; color: #1a202c; font-size: 1.15rem;">🛒 Total Panier : ${affichageTotalCommande}</h3>
-                            <p class="date-commande" style="margin: 0; font-size: 0.85rem; color: #718096;">Passée le : ${dateCommande}</p>
+                <div class="commande-card-wrapper">
+                    <div class="commande-header">
+                        <div class="commande-summary">
+                            <span class="commande-type">Commande groupée</span>
+                            <h3>🛒 Total panier : <span class="commande-total-value">${affichageTotalCommande}</span></h3>
+                            <p class="date-commande">Passée le : ${dateCommande}</p>
                         </div>
                     </div>
-                    <div style="padding: 20px 20px 5px 20px;">
+                    <div class="commande-details">
                         ${sousCommandesHtml}
                     </div>
                 </div>
@@ -319,6 +359,7 @@ async function chargerMesAchats() {
         appliquerFiltrageAcheteur();
 
     } catch (err) {
+        commandesChargees = false;
         console.error('Erreur détaillée lors du chargement des achats :', err);
         document.getElementById('liste-achats').innerHTML = `<p style='color:red;'>${echapperHTML(err.message || 'Erreur lors de la récupération des données.')}</p>`;
     } finally {
@@ -371,6 +412,8 @@ function appliquerFiltrageAcheteur() {
             .some(c => c.style.display !== 'none');
         wrapper.style.display = aDesColisVisibles ? 'block' : 'none';
     });
+
+    actualiserEtatVideCommandes();
 }
 
 // =========================================================================
