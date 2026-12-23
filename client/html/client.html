@@ -22,9 +22,18 @@
          
     </head>
     <body>
-    <!--pour le loader-->
-    <div id="overlay"></div>
-    <div id="loader"><div class="spinner"></div></div>
+    <div id="overlay" hidden aria-hidden="true"></div>
+    <div id="loader" hidden role="status" aria-live="polite" aria-atomic="true">
+        <div class="spinner" aria-hidden="true"><span>NS</span></div>
+        <div class="loader-copy">
+            <p class="loader-title">On prépare votre sélection</p>
+            <p class="loader-message">Récupération des produits du catalogue…</p>
+        </div>
+        <div class="loader-progress" aria-hidden="true"><span></span></div>
+        <p id="loader-hint" class="loader-hint" hidden>
+            La connexion est lente. Le catalogue est toujours en cours de chargement.
+        </p>
+    </div>
 
 
 

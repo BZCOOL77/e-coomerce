@@ -90,18 +90,67 @@ if (catalogue) {
 
 
 // Fonctions utilitaires pour afficher ou masquer le loader pendant les appels serveur.
+let chargementsActifs = 0;
+let minuterieAffichageLoader = null;
+let minuterieMessageLenteur = null;
+
 function showLoading() {
     const loader = document.getElementById('loader');
     const overlay = document.getElementById('overlay');
-    if(loader) loader.style.display = 'block';
-    if(overlay) overlay.style.display = 'block';
+    const catalogue = document.getElementById('catalogue');
+
+    chargementsActifs += 1;
+    if (catalogue) catalogue.setAttribute('aria-busy', 'true');
+    if (chargementsActifs > 1 || !loader || !overlay) return;
+
+    const messageLenteur = document.getElementById('loader-hint');
+    if (messageLenteur) messageLenteur.hidden = true;
+
+    // Évite de faire clignoter le loader si la réponse du réseau est immédiate.
+    minuterieAffichageLoader = window.setTimeout(() => {
+        minuterieAffichageLoader = null;
+        if (chargementsActifs === 0) return;
+
+        loader.hidden = false;
+        overlay.hidden = false;
+        overlay.setAttribute('aria-hidden', 'false');
+
+        if (messageLenteur) {
+            minuterieMessageLenteur = window.setTimeout(() => {
+                minuterieMessageLenteur = null;
+                if (chargementsActifs > 0) messageLenteur.hidden = false;
+            }, 4500);
+        }
+    }, 160);
 }
 
 function hideLoading() {
     const loader = document.getElementById('loader');
     const overlay = document.getElementById('overlay');
-    if(loader) loader.style.display = 'none';
-    if(overlay) overlay.style.display = 'none';
+    const catalogue = document.getElementById('catalogue');
+
+    if (chargementsActifs > 0) chargementsActifs -= 1;
+    if (catalogue && chargementsActifs === 0) catalogue.removeAttribute('aria-busy');
+    if (chargementsActifs > 0) return;
+
+    if (minuterieAffichageLoader !== null) {
+        window.clearTimeout(minuterieAffichageLoader);
+        minuterieAffichageLoader = null;
+    }
+    if (minuterieMessageLenteur !== null) {
+        window.clearTimeout(minuterieMessageLenteur);
+        minuterieMessageLenteur = null;
+    }
+
+    if (loader) {
+        loader.hidden = true;
+        const messageLenteur = document.getElementById('loader-hint');
+        if (messageLenteur) messageLenteur.hidden = true;
+    }
+    if (overlay) {
+        overlay.hidden = true;
+        overlay.setAttribute('aria-hidden', 'true');
+    }
 }
 
 // Charge les produits depuis le backend, avec possibilité de filtrage par catégorie.
