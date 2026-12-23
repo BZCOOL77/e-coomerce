@@ -47,7 +47,8 @@ html {
 
 body {
     margin: 0;
-    min-width: 320px;
+    min-width: 0;
+    padding-top: 0;
     font-family: 'Poppins', 'Segoe UI', system-ui, sans-serif;
     line-height: 1.5;
     color: var(--text);
@@ -70,18 +71,56 @@ a {
    HEADER (compact)
    ========================================================= */
 body > header {
+    position: relative;
+    top: auto;
+    left: auto;
+    z-index: 1;
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 70px;
-    padding: calc(12px + env(safe-area-inset-top)) 24px 12px;
+    width: 100%;
+    min-height: 76px;
+    margin: 0;
+    padding: calc(10px + env(safe-area-inset-top)) clamp(14px, 4vw, 32px) 10px;
     text-align: left;
     color: #fff;
-    background:
-        radial-gradient(circle at 15% 0%, rgba(245, 158, 11, 0.28), transparent 55%),
-        linear-gradient(135deg, var(--primary), var(--primary-soft));
+    background: #0B0F1A;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+}
+
+.detail-brand {
+    display: inline-flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    color: #fff;
+    text-decoration: none;
+}
+
+.detail-brand-logo {
+    display: block;
+    width: clamp(132px, 34vw, 170px);
+    height: 44px;
+    object-fit: cover;
+    object-position: center;
+}
+
+.detail-brand-slogan {
+    max-width: 100%;
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 0.58rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+.return-label-compact {
+    display: none;
 }
 
 body > header h1 {
@@ -103,13 +142,14 @@ body > header h1::first-letter {
    STRUCTURE
    ========================================================= */
 #main {
-    padding: 0 0 calc(24px + env(safe-area-inset-bottom));
+    padding: 10px 0 calc(32px + env(safe-area-inset-bottom));
 }
 
 .detail-shell {
     position: relative;
+    width: calc(100% - 24px);
     max-width: 680px;
-    margin: 0 auto;
+    margin: 14px auto 0;
 }
 
 .btn-retour {
@@ -139,7 +179,10 @@ body > header h1::first-letter {
 .detail-container {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    border: 1px solid rgba(17, 24, 39, 0.08);
+    border-radius: 20px;
     background: var(--surface);
+    box-shadow: 0 14px 38px rgba(17, 24, 39, 0.09);
     animation: fadeInUp 0.45s ease;
 }
 
@@ -179,7 +222,8 @@ body > header h1::first-letter {
     display: flex;
     flex-direction: column;
     gap: 0;
-    padding: 0;
+    min-width: 0;
+    padding: 12px 12px 0;
 }
 
 .main-image-frame {
@@ -189,7 +233,9 @@ body > header h1::first-letter {
     justify-content: center;
     aspect-ratio: 1 / 1.08;
     overflow: hidden;
-    background: #ece9e2;
+    background: radial-gradient(circle at 50% 38%, #fff 0, #f4f0e8 68%, #e9e4da 100%);
+    border: 1px solid rgba(17, 24, 39, 0.06);
+    border-radius: 16px;
 }
 
 .main-image-frame img {
@@ -212,8 +258,8 @@ body > header h1::first-letter {
     font-size: 1.7rem;
     line-height: 1;
     color: var(--primary);
-    background: rgba(255, 255, 255, 0.92);
-    border: 0;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(17, 24, 39, 0.08);
     border-radius: 50%;
     box-shadow: 0 6px 18px rgba(17, 24, 39, 0.22);
     cursor: pointer;
@@ -238,7 +284,7 @@ body > header h1::first-letter {
 .thumbs {
     display: flex;
     gap: 8px;
-    padding: 10px var(--pad);
+    padding: 12px 2px 0;
     overflow-x: auto;
     scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
@@ -261,9 +307,9 @@ body > header h1::first-letter {
     aspect-ratio: 1;
     padding: 0;
     overflow: hidden;
-    background: #ece9e2;
-    border: 2px solid transparent;
-    border-radius: 10px;
+    background: #f3f0e9;
+    border: 2px solid rgba(17, 24, 39, 0.08);
+    border-radius: 12px;
     opacity: 0.7;
     cursor: pointer;
     scroll-snap-align: start;
@@ -278,8 +324,9 @@ body > header h1::first-letter {
 }
 
 .thumb.active {
-    border-color: var(--accent);
+    border-color: var(--accent-dark);
     opacity: 1;
+    box-shadow: 0 4px 12px rgba(180, 83, 9, 0.16);
 }
 
 /* =========================================================
@@ -289,26 +336,30 @@ body > header h1::first-letter {
 .detail-info {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 18px var(--pad) 22px;
+    gap: 14px;
+    min-width: 0;
+    padding: 20px var(--pad) 24px;
 }
 
 .badge {
     order: 0;
     align-self: flex-start;
-    padding: 0;
-    font-size: 0.68rem;
+    padding: 5px 10px;
+    font-size: 0.66rem;
     font-weight: 600;
-    letter-spacing: 2px;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--accent-dark);
-    background: none;
+    background: #fff8e7;
+    border: 1px solid #f2dfad;
+    border-radius: 999px;
 }
 
 .price {
     order: 1;
     display: block;
     margin: 0;
+    font-variant-numeric: tabular-nums;
     font-size: 1.8rem;
     font-weight: 800;
     line-height: 1.1;
@@ -318,10 +369,11 @@ body > header h1::first-letter {
 .detail-info h1 {
     order: 2;
     margin: 0;
-    font-size: 1.25rem;
-    font-weight: 600;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(1.45rem, 5vw, 2rem);
+    font-weight: 700;
     line-height: 1.3;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.025em;
     color: var(--primary);
     overflow-wrap: anywhere;
 }
@@ -334,9 +386,9 @@ body > header h1::first-letter {
     align-self: flex-start;
     flex-wrap: wrap;
     gap: 8px;
-    padding: 6px 12px;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
+    padding: 7px 12px;
+    background: #fffaf0;
+    border: 1px solid #f2e3c3;
     border-radius: 999px;
 }
 
@@ -392,13 +444,14 @@ body > header h1::first-letter {
 .merchant-line {
     order: 4;
     margin: 0;
-    padding: 12px 14px;
+    padding: 13px 15px;
     font-size: 0.9rem;
     font-weight: 500;
     color: var(--text);
-    background: var(--surface-soft);
+    background: linear-gradient(105deg, #faf8f3, #fff);
+    border: 1px solid rgba(17, 24, 39, 0.07);
     border-left: 3px solid var(--accent);
-    border-radius: 10px;
+    border-radius: 12px;
     overflow-wrap: anywhere;
 }
 
@@ -414,13 +467,13 @@ body > header h1::first-letter {
 .description {
     order: 6;
     margin: 0;
-    padding: 14px 0 0;
+    padding: 14px 2px 0;
     font-size: 0.92rem;
     line-height: 1.7;
     color: var(--text-light);
     white-space: pre-line;
     overflow-wrap: anywhere;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid rgba(17, 24, 39, 0.09);
 }
 
 /* =========================================================
@@ -429,6 +482,10 @@ body > header h1::first-letter {
 .selection-taille-group {
     order: 5;
     margin: 0 !important; /* remplace le style="margin:20px 0" du HTML */
+    padding: 14px;
+    background: #faf9f6;
+    border: 1px solid rgba(17, 24, 39, 0.08);
+    border-radius: 14px;
 }
 
 .selection-taille-group > label {
@@ -465,8 +522,8 @@ body > header h1::first-letter {
     font-size: 0.95rem;
     font-weight: 600;
     color: var(--primary);
-    background: var(--surface);
-    border: 1.5px solid var(--border);
+    background: #fff;
+    border: 1.5px solid rgba(17, 24, 39, 0.14);
     border-radius: 12px;
     cursor: pointer;
     user-select: none;
@@ -476,9 +533,9 @@ body > header h1::first-letter {
 
 .taille-radio-input:checked + .taille-label {
     color: #fff;
-    background: var(--primary);
-    border-color: var(--primary);
-    box-shadow: 0 6px 16px rgba(17, 24, 39, 0.25);
+    background: #0b0f1a;
+    border-color: #0b0f1a;
+    box-shadow: 0 6px 16px rgba(11, 15, 26, 0.2);
 }
 
 .taille-radio-input:focus-visible + .taille-label {
@@ -547,11 +604,11 @@ body > header h1::first-letter {
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
-    color: var(--primary);
-    background: linear-gradient(135deg, var(--accent-light), var(--accent));
-    border: 0;
-    border-radius: 14px;
-    box-shadow: 0 10px 26px rgba(17, 24, 39, 0.28);
+    color: #17130a;
+    background: linear-gradient(135deg, #ffe7a3, #f3b83f);
+    border: 1px solid rgba(180, 83, 9, 0.18);
+    border-radius: 15px;
+    box-shadow: 0 12px 26px rgba(180, 83, 9, 0.2);
     cursor: pointer;
     transition: var(--transition);
     touch-action: manipulation;
@@ -571,7 +628,7 @@ body > header h1::first-letter {
 .ajouter-panier:disabled {
     color: #475569;
     background: #cbd5e1;
-    box-shadow: 0 6px 16px rgba(17, 24, 39, 0.15);
+    box-shadow: none;
     cursor: not-allowed;
 }
 
@@ -584,9 +641,12 @@ body > header h1::first-letter {
    ========================================================= */
 .reviews-section {
     max-width: none;
-    margin: 8px 0 0;
+    margin: 18px 0 0;
     padding: 22px var(--pad) 28px;
     background: var(--surface);
+    border: 1px solid rgba(17, 24, 39, 0.08);
+    border-radius: 20px;
+    box-shadow: 0 12px 32px rgba(17, 24, 39, 0.07);
 }
 
 .reviews-header {
@@ -597,13 +657,13 @@ body > header h1::first-letter {
     gap: 10px 16px;
     margin: 0 0 16px;
     padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid rgba(17, 24, 39, 0.09);
 }
 
 .reviews-header h2 {
     margin: 0;
     font-family: 'Playfair Display', serif;
-    font-size: 1.35rem;
+    font-size: 1.45rem;
     font-weight: 700;
     color: var(--primary);
 }
@@ -613,9 +673,13 @@ body > header h1::first-letter {
     align-items: baseline;
     flex-wrap: wrap;
     gap: 4px 6px;
-    font-size: 0.85rem;
+    padding: 10px 12px;
+    font-size: 0.82rem;
     font-weight: 500;
     color: var(--text-light);
+    background: #faf8f3;
+    border: 1px solid rgba(17, 24, 39, 0.07);
+    border-radius: 14px;
 }
 
 .rating-summary br {
@@ -623,7 +687,7 @@ body > header h1::first-letter {
 }
 
 .rating-summary strong {
-    font-size: 1.6rem;
+    font-size: 1.7rem;
     font-weight: 800;
     line-height: 1;
     color: var(--primary);
@@ -650,10 +714,11 @@ body > header h1::first-letter {
 }
 
 .review-card {
-    padding: 14px 16px;
-    background: #fafaf8;
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    padding: 16px 17px;
+    background: linear-gradient(145deg, #fff, #fbfaf7);
+    border: 1px solid rgba(17, 24, 39, 0.08);
+    border-radius: 16px;
+    box-shadow: 0 5px 16px rgba(17, 24, 39, 0.04);
 }
 
 .review-card-header {
@@ -674,7 +739,10 @@ body > header h1::first-letter {
 .review-verified {
     font-size: 0.74rem;
     font-weight: 600;
-    color: var(--success);
+    padding: 4px 8px;
+    color: #167447;
+    background: #eef8f1;
+    border-radius: 999px;
 }
 
 .review-stars {
@@ -701,8 +769,9 @@ body > header h1::first-letter {
 
 .review-form h3 {
     margin: 0 0 12px;
-    font-size: 1.05rem;
-    font-weight: 600;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.2rem;
+    font-weight: 700;
     color: var(--primary);
 }
 
@@ -764,9 +833,9 @@ body > header h1::first-letter {
     font-family: inherit;
     font-size: 1rem; /* 16px : empêche le zoom automatique sur iPhone */
     color: var(--text);
-    background: #fff;
-    border: 1.5px solid var(--border);
-    border-radius: 12px;
+    background: #fdfcf9;
+    border: 1.5px solid rgba(17, 24, 39, 0.12);
+    border-radius: 14px;
     resize: vertical;
 }
 
@@ -784,9 +853,10 @@ body > header h1::first-letter {
     font-size: 0.95rem;
     font-weight: 600;
     color: #fff;
-    background: var(--primary);
+    background: #0b0f1a;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
+    box-shadow: 0 8px 18px rgba(11, 15, 26, 0.14);
     cursor: pointer;
     transition: var(--transition);
     touch-action: manipulation;
@@ -826,9 +896,16 @@ body > header h1::first-letter {
     :root { --pad: 12px; }
 
     .price { font-size: 1.6rem; }
-    .detail-info h1 { font-size: 1.15rem; }
+    .detail-info h1 { font-size: 1.35rem; }
     .taille-label { min-width: 48px; padding: 8px 12px; }
     .star-rating label { width: 42px; height: 42px; }
+}
+
+@media (max-width: 400px) {
+    .detail-brand { flex: 0 0 auto; }
+    .return-label-long { display: none; }
+    .return-label-compact { display: inline; }
+    body > header { padding-right: 10px; padding-left: 10px; }
 }
 
 /* =========================================================
@@ -838,18 +915,15 @@ body > header h1::first-letter {
 @media (min-width: 600px) {
     :root { --pad: 24px; }
 
-    body > header { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: 18px; }
-    body > header h1 { font-size: 1.7rem; }
     #main { padding: 20px 20px calc(32px + env(safe-area-inset-bottom)); }
 
     .detail-container {
-        border-radius: 20px;
-        box-shadow: var(--shadow-sm);
+        border-radius: 24px;
     }
 
     .main-image-frame {
         aspect-ratio: 1 / 1;
-        border-radius: 20px 20px 0 0;
+        border-radius: 18px;
     }
 
     .thumb { width: 76px; }
@@ -862,8 +936,7 @@ body > header h1::first-letter {
         margin-top: 16px;
         padding-top: 26px;
         padding-bottom: 30px;
-        border-radius: 20px;
-        box-shadow: var(--shadow-sm);
+        border-radius: 24px;
     }
 
     .reviews-header h2 { font-size: 1.5rem; }
@@ -880,7 +953,7 @@ body > header h1::first-letter {
 
     #main { padding: 28px 32px 64px; }
 
-    .detail-shell { max-width: 1200px; }
+    .detail-shell { width: 100%; max-width: 1200px; }
 
     .detail-container {
         grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
@@ -894,6 +967,7 @@ body > header h1::first-letter {
         position: sticky;
         top: 24px;
         align-self: start;
+        padding: 0;
     }
 
     .main-image-frame { border-radius: 20px; }

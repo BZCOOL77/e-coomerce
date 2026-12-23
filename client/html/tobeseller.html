@@ -1,30 +1,49 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
     <head>
-        <meta charset="utf-8">
+        <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>NSOKO</title>
+        <meta name="theme-color" content="#0B0F1A">
+        <title>Devenir vendeur | NSOKO</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
         <link rel="stylesheet" href="../css/tobeseller.css">
         <script src="../js/tobeseller.js" defer></script>
         <script src="../js/url.js"></script>
     </head>
 
     <body>
-        <header>
-            <h1>DEVENIR VENDEUR CHEZ SHOPYCLTOH </h1>
-           
+        <header class="seller-header">
+            <a class="seller-brand" href="client.html" aria-label="Retour au catalogue NSOKO">
+                <img src="../icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+                <span>meilleur experience shopping en ligne</span>
+            </a>
+            <a class="seller-return" href="client.html" aria-label="Retour au catalogue">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                <span class="return-label-long">Retour au catalogue</span>
+                <span class="return-label-compact">Retour</span>
+            </a>
         </header>
-        <main class="form-contenair">
-            <form method="post">
+
+        <main class="seller-main">
+            <section class="seller-intro" aria-labelledby="seller-title">
+                <p>ESPACE PARTENAIRE NSOKO</p>
+                <h1 id="seller-title">Devenir vendeur chez NSOKO</h1>
+                <span>Présentez votre boutique et préparez la réception de vos paiements.</span>
+            </section>
+
+            <form class="form-contenair" id="seller-form" method="post" aria-label="Formulaire de création de boutique">
                 <div class="form-step is-active" data-step="1">
-                    <p class="step-count">ÉTAPE 1 SUR 2</p>
-                    <p class="p1">INFO DE LA BOUTIQUE</p>
+                    <p class="step-count" aria-live="polite">ÉTAPE 1 SUR 2</p>
+                    <p class="p1">Informations de la boutique</p>
                     <label for="btqname">NOM DE LA BOUTIQUE</label>
                     <input id="btqname" name="nomBoutique" class="btqname" type="text" placeholder="ex : bz-shop" required>
                     <label for="description">DESCRIPTION</label>
                     <textarea id="description" name="descriptionBoutique" class="description" placeholder="ex : vente de chaussures" required></textarea>
                     <label for="photoBoutique">PHOTO DE LA BOUTIQUE</label>
-                    <input type="text" name="photoBoutique" placeholder="URL de la photo de la boutique" >
+                    <input id="photoBoutique" type="text" name="photoBoutique" placeholder="URL photo (facultatif)">
                     
                     <div class="categorie">
                         <p class="p2">SÉLECTIONNEZ VOTRE CATÉGORIE</p>
@@ -41,7 +60,7 @@
                 </div>
 
                 <div class="form-step" data-step="2" hidden>
-                    <p class="step-count">ÉTAPE 2 SUR 2</p>
+                    <p class="step-count" aria-live="polite">ÉTAPE 2 SUR 2</p>
                     <p class="p1">PAIEMENT ET ADRESSE DE COLLECTE</p>
                     
                     <p class="section-label">MOYEN DE PAIEMENT</p>
@@ -76,8 +95,11 @@
                         <option value="RUASHI">Ruashi</option>
                         <option value="KAMALONDO">Kamalondo</option>
                     </select>
-                    <button type="button" id="btnGeoloc" class="btn-secondary">📍 Utiliser ma position GPS exacte</button>
-                    <span id="geoStatus"></span><br>
+                    <button type="button" id="btnGeoloc" class="btn-secondary">
+                        <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+                        Utiliser ma position GPS exacte
+                    </button>
+                    <span id="geoStatus" role="status" aria-live="polite"></span>
                     <label for="quartier">QUARTIER</label>
                     <input id="quartier" name="quartierBoutique" type="text" placeholder="ex : Golf" required>
                     <label for="avenue">AVENUE / RUE</label>
@@ -105,7 +127,6 @@
                     </div>
                 </div>
             </form>
-            
         </main>
     </body>
 </html>

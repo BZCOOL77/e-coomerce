@@ -3,31 +3,53 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connexion - NSOKO</title>
+    <meta name="theme-color" content="#0B0F1A">
+    <title>Connexion | NSOKO</title>
     <script src="../js/url.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="../css/connexion.css">
     <script src="../js/connexion.js" defer></script>
 </head>
 <body>
-    <div class="login-container">
-        <h1>Se connecter</h1>
-        <form id="login-form">
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input type="email" id="email" required>
-            </div>
+    <header class="login-header">
+        <a class="login-brand" href="client.html" aria-label="Retour au catalogue NSOKO">
+            <img src="../icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+            <span>meilleur experience shopping en ligne</span>
+        </a>
+        <a class="login-return" href="client.html" aria-label="Retour au catalogue">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span class="return-label-long">Retour au catalogue</span>
+            <span class="return-label-compact">Retour</span>
+        </a>
+    </header>
 
-            <div class="form-group">
-                <label for="password">Mot de passe</label>
-                <input type="password" id="password" required>
-            </div>
+    <main class="login-main">
+        <section class="login-container" aria-labelledby="login-title">
+            <p class="login-eyebrow">BON RETOUR CHEZ NSOKO</p>
+            <h1 id="login-title">Se connecter</h1>
+            <p class="login-intro">Connectez-vous pour retrouver votre espace et vos achats.</p>
 
-            <button type="submit">Connexion</button>
-        </form>
-        <p>Pas encore de compte ? <a href="inscrire.html">Inscrivez-vous ici</a></p>
-    </div>
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" autocomplete="email" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Mot de passe</label>
+                    <input type="password" id="password" autocomplete="current-password" required>
+                </div>
+
+                <button class="login-submit" type="submit">
+                    <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+                    <span>Connexion</span>
+                </button>
+            </form>
+            <p class="login-signup-prompt">Pas encore de compte ? <a href="inscrire.html">Inscrivez-vous ici</a></p>
+        </section>
+    </main>
 </body>
 </html>

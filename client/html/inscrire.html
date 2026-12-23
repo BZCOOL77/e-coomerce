@@ -3,45 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inscription - shopicloth</title>
-    <link rel="stylesheet" href="../css/inscrire.css"> <!-- Ton CSS -->
-    
-    <!-- L'ordre est crucial ici ! -->
-     <script src="../js/url.js"></script>
-    <script src="../js/header-auth.js" defer></script><!--token de header-->
+    <meta name="theme-color" content="#0B0F1A">
+    <title>Inscription | NSOKO</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="../css/inscrire.css">
+
+    <script src="../js/url.js"></script>
     <script src="../js/inscrire.js" defer></script>
 </head>
 <body>
-    <div class="signup-container">
-        <h1>Créer un compte</h1>
-        <form id="signup-form">
-            <div class="form-group">
-                <label for="nom">Nom</label>
-                <input type="text" id="nom" name="nom" required>
-            </div>
+    <header class="signup-header">
+        <a class="signup-brand" href="client.html" aria-label="Retour au catalogue NSOKO">
+            <img src="../icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+            <span>meilleur experience shopping en ligne</span>
+        </a>
+        <a class="signup-return" href="client.html" aria-label="Retour au catalogue">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span class="return-label-long">Retour au catalogue</span>
+            <span class="return-label-compact">Retour</span>
+        </a>
+    </header>
 
-            <div class="form-group">
-                <label for="prenom">Prénom</label>
-                <input type="text" id="prenom" name="prenom" required>
-            </div>
+    <main class="signup-main">
+        <section class="signup-container" aria-labelledby="signup-title">
+            <p class="signup-eyebrow">BIENVENUE CHEZ NSOKO</p>
+            <h1 id="signup-title">Créer un compte</h1>
+            <p class="signup-intro">Rejoignez NSOKO et profitez pleinement de votre expérience shopping.</p>
 
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input type="email" id="email" name="email" required>
-            </div>
+            <form id="signup-form">
+                <div class="form-group">
+                    <label for="nom">Nom</label>
+                    <input type="text" id="nom" name="nom" autocomplete="family-name" required>
+                </div>
 
-            <div class="form-group">
-                <label for="password">Mot de passe</label>
-                <input type="password" id="password" name="password" required>
-            </div>
+                <div class="form-group">
+                    <label for="prenom">Prénom</label>
+                    <input type="text" id="prenom" name="prenom" autocomplete="given-name" required>
+                </div>
 
-            <div class="form-group">
-                <!-- role selection -->
-            </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" autocomplete="email" required>
+                </div>
 
-            <button type="submit" id="submit-btn">S'inscrire</button>
-        </form>
-        <p>Déjà un compte ? <a href="connexion.html">Connectez-vous ici</a></p>
-    </div>
+                <div class="form-group">
+                    <label for="password">Mot de passe</label>
+                    <input type="password" id="password" name="password" autocomplete="new-password" required>
+                </div>
+
+                <button type="submit" id="submit-btn">
+                    <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+                    <span>S'inscrire</span>
+                </button>
+            </form>
+            <p class="signup-login-prompt">Déjà un compte ? <a href="connexion.html">Connectez-vous ici</a></p>
+        </section>
+    </main>
 </body>
 </html>

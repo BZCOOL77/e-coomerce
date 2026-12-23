@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B0F1A">
     <title>Détails du Produit | NSOKO</title>
     <script src="../js/url.js"></script>
     <script src="../js/ratings.js" defer></script>
@@ -15,10 +16,16 @@
 </head>
 <body>
 
-    <header>
-        <h1>NSOKO</h1>
-        <h2>fiche produit détaillée</h2>
-        <a href="client.html" class="btn-retour">← Retour au catalogue</a>
+    <header class="detail-header">
+        <a class="detail-brand" href="client.html" aria-label="Retour au catalogue NSOKO">
+            <img class="detail-brand-logo" src="../icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+            <span class="detail-brand-slogan">meilleur experience shopping en ligne</span>
+        </a>
+        <a href="client.html" class="btn-retour" aria-label="Retour au catalogue">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span class="return-label-long">Retour au catalogue</span>
+            <span class="return-label-compact">Retour</span>
+        </a>
     </header>
 
     <main id="main">

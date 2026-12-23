@@ -3,10 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B0F1A">
     <title>Modifier mes informations | NSOKO</title>
     <script src="../js/url.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/client.css">
     <link rel="stylesheet" href="../css/modifier_info.css">
-     <link rel="stylesheet" href="../css/client.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   
 </head>
@@ -14,34 +18,39 @@
     <div id="overlay"></div>
     <div id="loader"><div class="spinner"></div></div>
 
-    <header>
-        <h1>NSOKO</h1>
-        <h2>modifiez vos informations personnelles</h2>
-        
+    <header class="profile-header">
+        <a class="profile-brand" href="client.html" aria-label="Retour au catalogue NSOKO">
+            <img src="../icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+            <span>meilleur experience shopping en ligne</span>
+        </a>
+        <a class="profile-return" href="client.html" aria-label="Retour au catalogue">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span class="return-label-long">Retour au catalogue</span>
+            <span class="return-label-compact">Retour</span>
+        </a>
     </header>
 
     <main class="page-wrap">
-        <a class="back-link" href="client.html"><i class="fa-solid fa-arrow-left"></i> Retour à l'accueil</a>
-
-        <section class="form-card">
-            <h2>Modifier mes informations</h2>
+        <section class="form-card" aria-labelledby="profile-title">
+            <p class="profile-eyebrow">VOTRE ESPACE PERSONNEL</p>
+            <h2 id="profile-title">Modifier mes informations</h2>
             <p class="subtext">Mettez à jour votre nom, votre postnom et votre adresse email.</p>
 
             <form id="modifierForm">
                 <div class="form-grid">
                     <div class="field">
                         <label for="nom">Nom</label>
-                        <input id="nom" name="nom" type="text" placeholder="Entrez votre nom" required>
+                        <input id="nom" name="nom" type="text" autocomplete="family-name" placeholder="Entrez votre nom" required>
                     </div>
 
                     <div class="field">
                         <label for="prenom">Prenom</label>
-                        <input id="prenom" name="prenom" type="text" placeholder="Entrez votre prenom" required>
+                        <input id="prenom" name="prenom" type="text" autocomplete="given-name" placeholder="Entrez votre prenom" required>
                     </div>
 
                     <div class="field">
                         <label for="email">Email</label>
-                        <input id="email" name="email" type="email" placeholder="Entrez votre email" required>
+                        <input id="email" name="email" type="email" autocomplete="email" placeholder="Entrez votre email" required>
                     </div>
                 </div>
 
