@@ -227,6 +227,8 @@ function afficherProduits(produits) {
             return;
         }
 
+    const produitsAffiches = [];
+
     produits.forEach(produit => {
         // On vérifie si le produit est épuisé
         const estEpuise = produit.stock <= 0;
@@ -247,16 +249,16 @@ function afficherProduits(produits) {
                     <button class="heart-icon" type="button" data-product-id="${produit._id}" aria-label="Ajouter aux favoris">
                         <span class="heart-symbol"><i class="fa-regular fa-heart"></i></span>
                     </button>
-                    <img src="${produit.image}" alt="${produit.nom}">
+                    <img>
                 </div>
                 <div class="produit-info">
-                    <h3 class="nom">${produit.nom}</h3>
+                    <h3 class="nom"></h3>
                     <p class="prix">${formaterPrix(produit.prix, devise)}</p>
                     <div class="product-rating" aria-live="polite">
                         <span class="rating-stars" aria-label="Moyenne des notes"></span>
                         <span class="rating-value">0.0/5</span>
                     </div>
-                    <p class="description">${produit.description}</p>
+                    <p class="description"></p>
                     <button class="btn-detail" data-id="${produit._id}">
                         <i class="fa-solid fa-circle-info"></i>
                         <span>Détails</span>
@@ -280,12 +282,23 @@ function afficherProduits(produits) {
                 </div>
             </article>
         `;
+        produitsAffiches.push(produit);
     });
 
     // Après l'injection du HTML, on applique le rendu réutilisable à chaque carte.
     // Cela évite de dupliquer la logique de calcul, et on garde une seule source de vérité.
     const cartes = document.querySelectorAll('#catalogue .carte');
-    cartes.forEach(carte => {
+    cartes.forEach((carte, index) => {
+        const produit = produitsAffiches[index];
+        if (produit) {
+            const image = carte.querySelector('.produit-image img');
+            const sourceImage = obtenirImageSecurisee(produit.image);
+            if (sourceImage) image.src = sourceImage;
+            image.alt = String(produit.nom || '');
+            carte.querySelector('.nom').textContent = String(produit.nom || '');
+            carte.querySelector('.description').textContent = String(produit.description || '');
+        }
+
         const score = Number(carte.dataset.rating || 0);// On récupère la note moyenne stockée dans le data-rating de la carte
         const ratingContainer = carte.querySelector('.product-rating');
         const starsContainer = carte.querySelector('.rating-stars');
@@ -306,6 +319,17 @@ function afficherProduits(produits) {
 
     if (typeof window.initialiserFavoris === 'function') {
         window.initialiserFavoris();
+    }
+}
+
+function obtenirImageSecurisee(source) {
+    if (typeof source !== 'string' || !source.trim()) return null;
+
+    try {
+        const url = new URL(source.trim(), document.baseURI);
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+    } catch {
+        return null;
     }
 }
 

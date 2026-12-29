@@ -3,6 +3,7 @@ const Review = require('../models/review');
 const Order = require('../models/Order');
 const Thing = require('../models/Thing');
 const mongoose = require('mongoose');
+const MAX_REVIEW_COMMENT_LENGTH = 1000; // Limite la taille d'un avis pour éviter les entrées excessives.
 
 // Helper : Validation rapide du format des IDs MongoDB
 const isValidObjectId = (value) => mongoose.Types.ObjectId.isValid(value);
@@ -19,6 +20,15 @@ exports.addReview = async (req, res) => {
     if (!userId) {
       return res.status(401).json({ error: 'Utilisateur non authentifié.' });
     }
+
+    const reviewComment = comment === undefined || comment === null ? '' : comment; // Conserve l'avis facultatif tout en préparant sa validation.
+    if (typeof reviewComment !== 'string') { // Refuse les valeurs qui ne sont pas du texte.
+      return res.status(400).json({ error: 'Le commentaire doit être du texte.' }); // Signale une entrée de commentaire invalide.
+    } // Termine la validation du type du commentaire.
+    const cleanedComment = reviewComment.trim(); // Retire les espaces superflus avant l'enregistrement.
+    if (cleanedComment.length > MAX_REVIEW_COMMENT_LENGTH) { // Applique la limite également aux requêtes directes de l'API.
+      return res.status(400).json({ error: `Le commentaire ne peut pas dépasser ${MAX_REVIEW_COMMENT_LENGTH} caractères.` }); // Explique la limite au client.
+    } // Termine la validation de longueur du commentaire.
 
     if (!isValidObjectId(productId)) {
       return res.status(400).json({ error: 'Identifiant produit invalide.' });
@@ -88,7 +98,7 @@ exports.addReview = async (req, res) => {
     // --- E. Sauvegarde / Mise à jour de l'avis dans la collection Review ---
     const review = await Review.findOneAndUpdate(
       { productId: parsedProductId, userId: parsedUserId },
-      { rating: note, comment: comment || '' },
+      { rating: note, comment: cleanedComment }, // Enregistre uniquement un texte validé et nettoyé des espaces de bord.
       { new: true, upsert: true, runValidators: true }
     );
 

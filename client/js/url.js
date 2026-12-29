@@ -6,6 +6,8 @@ const CONFIG = {
 
 };
 
+
+//price formater
 window.formaterPrix = function (montant, devise = 'FC') {
     const valeurNumerique = Number(montant);
     if (!Number.isFinite(valeurNumerique)) {

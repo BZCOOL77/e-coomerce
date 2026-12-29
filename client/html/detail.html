@@ -110,10 +110,12 @@
                         </label>
                     </div>
 
+                    <!-- La limite côté formulaire correspond à la validation de 1000 caractères du backend. -->
                     <textarea
                         id="review-comment-text"
                         placeholder="Partagez votre avis sur ce produit..."
                         aria-label="Commentaire de l'avis"
+                        maxlength="1000"
                     ></textarea>
 
                     <button type="submit" id="submit-review-btn">Envoyer mon avis</button>
@@ -473,23 +475,32 @@
                     return;
                 }
 
-                reviewsContainer.innerHTML = data.reviews.map(review => {
-                    const stars = '★'.repeat(Number(review.rating || 0)) + '☆'.repeat(5 - Number(review.rating || 0));
-                    const authorName = review.userId
-                        ? `${review.userId.prenom || ''} ${review.userId.nom || ''}`.trim() || 'Client NSOKO'
-                        : 'Client NSOKO';
-
-                    return `
-                        <div class="review-card">
-                            <div class="review-card-header">
-                                <span class="review-author">${authorName}</span>
-                                <span class="review-verified">✔ Achat vérifié</span>
-                            </div>
-                            <div class="review-stars">${stars}</div>
-                            <p class="review-comment">${review.comment || 'Aucun commentaire'}</p>
-                        </div>
-                    `;
-                }).join('');
+                const reviewCards = data.reviews.map(review => { // Construit les avis avec des nœuds DOM pour empêcher l'interprétation de contenu fourni par les utilisateurs.
+                    const stars = '★'.repeat(Number(review.rating || 0)) + '☆'.repeat(5 - Number(review.rating || 0)); // Prépare les étoiles depuis la note de l'avis.
+                    const authorName = review.userId // Vérifie la présence du compte associé à l'avis.
+                        ? `${review.userId.prenom || ''} ${review.userId.nom || ''}`.trim() || 'Client NSOKO' // Prépare le nom de l'auteur comme donnée texte.
+                        : 'Client NSOKO'; // Utilise le nom générique si le compte n'est plus disponible.
+                    const card = document.createElement('div'); // Crée la carte sans parser de HTML fourni par les avis.
+                    card.className = 'review-card'; // Conserve la présentation de la carte existante.
+                    const header = document.createElement('div'); // Crée l'en-tête de la carte.
+                    header.className = 'review-card-header'; // Conserve la classe de l'en-tête existante.
+                    const author = document.createElement('span'); // Crée l'élément du nom de l'auteur.
+                    author.className = 'review-author'; // Conserve la classe du nom existante.
+                    author.textContent = authorName; // Affiche le nom comme texte inerte.
+                    const verified = document.createElement('span'); // Crée le badge d'achat vérifié.
+                    verified.className = 'review-verified'; // Conserve la classe du badge existante.
+                    verified.textContent = '✔ Achat vérifié'; // Affiche le texte fixe sans interprétation HTML.
+                    header.append(author, verified); // Assemble l'en-tête avec des nœuds DOM.
+                    const starsDisplay = document.createElement('div'); // Crée le conteneur des étoiles.
+                    starsDisplay.className = 'review-stars'; // Conserve la classe des étoiles existante.
+                    starsDisplay.textContent = stars; // Affiche les étoiles comme texte.
+                    const commentDisplay = document.createElement('p'); // Crée le conteneur du commentaire.
+                    commentDisplay.className = 'review-comment'; // Conserve la classe du commentaire existante.
+                    commentDisplay.textContent = review.comment || 'Aucun commentaire'; // Affiche l'avis comme texte inerte.
+                    card.append(header, starsDisplay, commentDisplay); // Assemble la carte sans innerHTML.
+                    return card; // Renvoie l'avis prêt à être affiché.
+                }); // Termine la construction sécurisée des avis.
+                reviewsContainer.replaceChildren(...reviewCards); // Remplace les avis affichés par les nœuds DOM sécurisés.
 
             } catch (error) {
                 console.error('Erreur lors du chargement des avis :', error);

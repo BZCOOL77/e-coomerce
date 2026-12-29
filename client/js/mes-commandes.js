@@ -35,6 +35,17 @@ function echapperHTML(valeur = '') {
     })[caractere]);
 }
 
+function obtenirImageSecurisee(source) {
+    if (typeof source !== 'string' || !source.trim()) return null;
+
+    try {
+        const url = new URL(source.trim(), document.baseURI);
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
 // Récupère les identifiants historiques déjà consultés sans interrompre la page si le stockage est invalide.
 function obtenirHistoriqueLu() {
     try {
@@ -226,6 +237,7 @@ async function chargerMesAchats() {
             const affichageTotalCommande = formaterPrix(totalTTC, 'FC');
 
             let sousCommandesHtml = '';// Conteneur HTML pour les sous-commandes (colis vendeurs)
+            const blocsVendeursAffiches = [];
 
             vendorsOrders.forEach((sousCommande, index) => {
                 const idColis = sousCommande.colisGroupId || sousCommande._id || `COLIS-${index + 1}`;
@@ -237,7 +249,7 @@ async function chargerMesAchats() {
                     || vendeur?.nomBoutique
                     || [vendeur?.prenom, vendeur?.nom].filter(Boolean).join(' ')
                     || 'Boutique inconnue';
-                const nomBoutiqueHTML = echapperHTML(nomBoutique);
+                const articlesAffiches = [];
 
                 // Recherche le code OTP associé au colis (si en prise en charge)
                 const codeOtpColis = sousCommande.codeOtp || '';
@@ -249,6 +261,10 @@ async function chargerMesAchats() {
 
                 (sousCommande.items || []).forEach(item => {
                     const produit = item.produitId || {};
+                    articlesAffiches.push({
+                        nom: produit.nom || 'Article',
+                        image: produit.image
+                    });
 
                     // Statut de l'article individuel s'il existe, sinon celui de sa sous-commande
                     const statutArticle = item.statut || statutColis;
@@ -268,10 +284,10 @@ async function chargerMesAchats() {
 
                     articlesHtml += `
                         <div class="article-ligne-achat" data-statut="${statutArticle}">
-                            <img class="article-image" src="${produit.image || 'placeholder.jpg'}" alt="${echapperHTML(produit.nom || 'Article')}">
+                            <img class="article-image" alt="">
                             <div class="article-details">
                                 <div class="article-title-row">
-                                    <h4>${produit.nom || 'Article'}</h4>
+                                    <h4></h4>
                                     <span class="badge statut-${statutArticleNorm.replace(/ /g, '-')}">
                                         statut : ${statutArticle.toUpperCase()}
                                     </span>
@@ -286,13 +302,15 @@ async function chargerMesAchats() {
                     `;
                 });
 
+                blocsVendeursAffiches.push({ nomBoutique, articles: articlesAffiches });
+
                 // Bloc du Colis Vendeur
                 sousCommandesHtml += `
                     <div class="colis-vendeur-block" data-colis-id="${idColis}">
                         <div class="colis-vendeur-header">
                             <div class="colis-vendeur-info">
                                 <span class="colis-label">Colis boutique</span>
-                                <p class="colis-store-name">Boutique : ${nomBoutiqueHTML}</p>
+                                <p class="colis-store-name">Boutique : <span class="colis-store-name-value"></span></p>
                                 <h4 class="colis-number">📦 N° Colis : #<span class="numeric-value">${idColis.toString().substring(0, 15)}</span></h4>
                             </div>
                             <div class="colis-actions">
@@ -324,6 +342,27 @@ async function chargerMesAchats() {
                     </div>
                 </div>
             `;
+
+            const wrapper = container.lastElementChild;
+            wrapper.querySelectorAll('.colis-vendeur-block').forEach((blocVendeur, index) => {
+                const donneesBloc = blocsVendeursAffiches[index];
+                if (!donneesBloc) return;
+
+                const nomBoutique = blocVendeur.querySelector('.colis-store-name-value');
+                if (nomBoutique) nomBoutique.textContent = String(donneesBloc.nomBoutique);
+
+                blocVendeur.querySelectorAll('.article-ligne-achat').forEach((article, articleIndex) => {
+                    const produit = donneesBloc.articles[articleIndex];
+                    if (!produit) return;
+
+                    const nom = String(produit.nom || 'Article');
+                    const image = article.querySelector('.article-image');
+                    const sourceImage = obtenirImageSecurisee(produit.image);
+                    image.src = sourceImage || 'placeholder.jpg';
+                    image.alt = nom;
+                    article.querySelector('.article-title-row h4').textContent = nom;
+                });
+            });
         });
 
         // =========================================================================

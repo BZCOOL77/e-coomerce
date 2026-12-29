@@ -26,6 +26,7 @@ const reviewSchema = new mongoose.Schema({
   comment: { 
     type: String, 
     trim: true,
+    maxlength: 1000, // Applique aussi la limite lors des écritures validées par Mongoose.
     default: '' 
   }
 }, { timestamps: true }); // Génère automatiquement createdAt et updatedAt

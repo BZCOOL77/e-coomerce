@@ -113,15 +113,15 @@
 
     // 2. On génère le HTML pour chaque produit
     container.innerHTML = panier.map((item, index) => `
-        <div class="panier-item" data-id="${item.id}" data-vendeur="${item.vendeurId}">
-            <img src="${item.image}" alt="${item.nom}">
+        <div class="panier-item" data-id="${echapperHTML(item.id)}" data-vendeur="${echapperHTML(item.vendeurId)}">
+            <img src="${echapperHTML(item.image)}" alt="${echapperHTML(item.nom)}">
             <div class="item-infos">
-                <h3>${item.nom}</h3>
+                <h3>${echapperHTML(item.nom)}</h3>
                 ${item.taille && item.taille !== 'Unique' ? `<p class="taille-article">Taille : ${echapperHTML(item.taille)}</p>` : ''}
                 <p class="prix">${formaterPrix(item.prix, echapperHTML(item.devise || 'FC'))}</p>
                 <div class="item-quantite">
                     <button type="button" class="btn-qty" aria-label="Diminuer la quantité" onclick="modifierQuantite(${index}, -1)">-</button>
-                    <span>${item.quantite}</span>
+                    <span>${echapperHTML(item.quantite)}</span>
                     <button type="button" class="btn-qty" aria-label="Augmenter la quantité" onclick="modifierQuantite(${index}, 1)">+</button>
                 </div>
                 <button type="button" class="btn-supprimer" onclick="supprimerArticle(${index})">Supprimer</button>
