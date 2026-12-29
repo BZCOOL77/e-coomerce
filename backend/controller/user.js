@@ -2,6 +2,7 @@ const User = require("../models/user");//on importe le modèle User pour interag
 const UserHistory = require("../models/userhistorique");//on importe le modèle UserHistory pour interagir avec la base de données
 const bcrypt = require("bcryptjs");//on importe bcrypt pour le hachage des mots de passe
 const jwt = require("jsonwebtoken");//on importe jsonwebtoken pour la création de tokens d'authentification
+const jwtSecret = require("../config/jwt");
 const {
     inscriptionClientSchema,
     connexionUserSchema,
@@ -47,7 +48,7 @@ exports.inscrire = (req, res, next) => {
                         role: user.role,// on génère un token dès l'inscription pour connecter directement l'utilisateur après la création de son compte
                         token: jwt.sign(
                             { userId: user._id, role: user.role }, // on inclut aussi le rôle dans le token pour pouvoir l'utiliser dans les middlewares de contrôle d'accès
-                            'RANDOM_TOKEN_SECRET',
+                            jwtSecret,
                             { expiresIn: '24h' }
                         )
                     }))
@@ -89,7 +90,7 @@ exports.seconnecter = (req, res, next) => {
                 role: user.role,// on renvoie aussi le rôle de l'utilisateur pour que le frontend puisse adapter l'interface
                 token: jwt.sign(
                     { userId: user._id, role: user.role }, // on inclut aussi le rôle dans le token pour pouvoir l'utiliser dans les middlewares de contrôle d'accès        
-                    'RANDOM_TOKEN_SECRET',
+                    jwtSecret,
                     { expiresIn: '24h' }
                 )
             });
@@ -436,7 +437,7 @@ exports.devenirVendeur = async (req, res, next) => {
         // 4. Générer le nouveau Token JWT rafraîchi avec role: 'vendeur'
         const token = jwt.sign(
             { userId: user._id, role: user.role },
-            process.env.JWT_SECRET || 'RANDOM_TOKEN_SECRET',
+            jwtSecret,
             { expiresIn: '24h' }
         );
 

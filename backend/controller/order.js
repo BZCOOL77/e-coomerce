@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const User = require('../models/user'); // Import du modèle User pour récupérer les noms
 const Expedition = require('../models/expedition'); // Import du modèle d'expédition pour suivre le workflow livraison
 const { genererCodeColisPro } = require('../utilitaire/generercodecolis'); // Importation de la fonction de génération d'ID de colis
+const { genererCodeOtp, chiffrerCodeOtp, dechiffrerCodeOtp, comparerCodeOtp, calculerProchaineTentativeOtp, obtenirExpirationOtp, OTP_VALIDITY_MS } = require('../utilitaire/otp'); // Importe les fonctions cryptographiques et règles du code de livraison.
 const PDFDocument = require('pdfkit');// Importation de PDFKit pour la génération de factures PDF
 const { TAUX_USD_EN_CDF } = require('../utilitaire/tauxdechange'); // Taux de conversion d’un dollar en francs congolais
 const {
@@ -837,22 +838,15 @@ const updateColisStatut = async (req, res, next) => {
         const estPassageALivree = ['livree', 'livreee', 'livre', 'livrée'].includes(statutNorm);
         const statutLivree = estPassageALivree;
         const statutEchec = statutNorm === 'echec de livraison' || statutNorm === 'échec de livraison' || statutNorm === 'echecdelivraison' || statutNorm === 'échecdelivraison';
-        const codeOtpColis = sousCommande.codeOtp || null;
+        const codeOtpColis = sousCommande.codeOtp || null; // Conserve le code protégé associé à cette sous-commande.
+        const maintenant = new Date(); // Fixe l’heure utilisée pour l’expiration et le verrouillage de cette requête.
+        const expirationCodeOtp = obtenirExpirationOtp(sousCommande); // Lit uniquement l’expiration enregistrée avec le code courant.
 
-        if (estPassageALivree) {
-            if (!estLivreur) {
-                await session.abortTransaction();
-                session.endSession();
-                return res.status(403).json({ error: "🛑 Sécurité : Seul un livreur peut passer un colis au statut 'livrée'." });
-            }
-
-            const otpEnvoyeParLivreur = codeOtp || otpLivraison || '';
-            if (!otpEnvoyeParLivreur || otpEnvoyeParLivreur !== codeOtpColis) {
-                await session.abortTransaction();
-                session.endSession();
-                return res.status(400).json({ error: "🔑 Code OTP invalide ou manquant ! Demandez le code au client." });
-            }
-        }
+        if (estPassageALivree && !estLivreur) { // Refuse les rôles non livreurs avant tout contrôle d’affectation ou d’OTP.
+            await session.abortTransaction(); // Annule la transaction avant de refuser la requête.
+            session.endSession(); // Libère la session MongoDB avant de répondre.
+            return res.status(403).json({ error: "🛑 Sécurité : Seul un livreur peut passer un colis au statut 'livrée'." }); // Signale le rôle insuffisant sans examiner le code.
+        } // Termine le contrôle du rôle avant toute comparaison OTP.
 
         if (statutPriseEnCharge) {
             const livreurDejaAffectue = expedition?.livreur?.toString();
@@ -878,15 +872,56 @@ const updateColisStatut = async (req, res, next) => {
             }
         }
 
+        if (estPassageALivree) { // Vérifie le rôle et le code uniquement après avoir confirmé l’affectation du livreur.
+            const otpEnvoyeParLivreur = codeOtp || otpLivraison || ''; // Récupère le code fourni sous l’un des deux noms acceptés.
+            const verrouillageOtp = sousCommande.codeOtpLockedUntil ? new Date(sousCommande.codeOtpLockedUntil) : null; // Lit le verrouillage éventuel du code.
+            if (verrouillageOtp && verrouillageOtp > maintenant) { // Bloque les essais pendant les cinq minutes prévues.
+                await session.abortTransaction(); // Annule la transaction avant le refus.
+                session.endSession(); // Ferme la session MongoDB.
+                return res.status(429).json({ error: "Trop de codes incorrects. Réessayez dans cinq minutes." }); // Signale le blocage temporaire sans révéler le code.
+            } // Termine le contrôle du verrouillage.
+
+            if (!codeOtpColis || !expirationCodeOtp || expirationCodeOtp <= maintenant) { // Refuse les codes absents, sans date fiable ou expirés.
+                await session.abortTransaction(); // Annule la transaction avant le refus.
+                session.endSession(); // Ferme la session MongoDB.
+                return res.status(410).json({ error: "Le code de livraison a expiré. Demandez un nouveau code au livreur." }); // Indique que le code doit être renouvelé.
+            } // Termine le contrôle de validité temporelle.
+
+            if (!otpEnvoyeParLivreur || !comparerCodeOtp(otpEnvoyeParLivreur, codeOtpColis)) { // Compare le code en temps constant après les contrôles d’accès.
+                const tentativeOtp = calculerProchaineTentativeOtp(sousCommande.codeOtpFailedAttempts, verrouillageOtp, maintenant); // Calcule le compteur et le blocage éventuel.
+                sousCommande.codeOtpFailedAttempts = tentativeOtp.nombreEchecs; // Persiste le nombre d’échecs dans la sous-commande.
+                sousCommande.codeOtpLockedUntil = tentativeOtp.verrouilleJusqua; // Persiste le blocage temporaire si le seuil est atteint.
+                await parentOrder.save({ session }); // Enregistre les échecs et le chiffrement dans la transaction courante.
+                await session.commitTransaction(); // Valide les tentatives même si le code fourni est incorrect.
+                session.endSession(); // Libère la session après la validation du compteur.
+                return res.status(tentativeOtp.seuilAtteint ? 429 : 400).json({ error: tentativeOtp.seuilAtteint ? "Trop de codes incorrects. Réessayez dans cinq minutes." : "Code de livraison incorrect." }); // Répond sans révéler le code attendu.
+            } // Termine le traitement d’un code invalide.
+        } // Termine la vérification du code lors d’une livraison.
+
         const updatePayload = { 'vendorsOrders.$[elem].statutVendeur': nouveauStatut };
 
         if (statutPriseEnCharge) {
             updatePayload['vendorsOrders.$[elem].livreurAssignationId'] = idUtilisateurConnecte;
-            updatePayload['vendorsOrders.$[elem].codeOtp'] = Math.floor(100000 + Math.random() * 900000).toString();
+            const expirationOtpActive = obtenirExpirationOtp(sousCommande); // Utilise uniquement l’expiration stockée avec le code OTP.
+            if (!codeOtpColis || !expirationOtpActive || expirationOtpActive <= maintenant) { // Ne renouvelle le code qu’en l’absence de code actif.
+                const nouveauCodeOtp = genererCodeOtp(); // Génère un nouveau code avec le générateur cryptographique de Node.js.
+                updatePayload['vendorsOrders.$[elem].codeOtp'] = chiffrerCodeOtp(nouveauCodeOtp); // Stocke uniquement la forme chiffrée du nouveau code.
+                updatePayload['vendorsOrders.$[elem].codeOtpExpiresAt'] = new Date(maintenant.getTime() + OTP_VALIDITY_MS); // Fixe son expiration à sept jours.
+                updatePayload['vendorsOrders.$[elem].codeOtpFailedAttempts'] = 0; // Réinitialise le compteur à la création d’un nouveau code.
+                updatePayload['vendorsOrders.$[elem].codeOtpLockedUntil'] = null; // Supprime tout ancien verrouillage du code renouvelé.
+            } else { // Conserve un code encore valide pour empêcher un contournement du blocage par régénération.
+                updatePayload['vendorsOrders.$[elem].codeOtp'] = codeOtpColis; // Conserve le code déjà chiffré sans le renouveler.
+                updatePayload['vendorsOrders.$[elem].codeOtpExpiresAt'] = expirationOtpActive; // Conserve l’expiration enregistrée du code actif.
+                updatePayload['vendorsOrders.$[elem].codeOtpFailedAttempts'] = Number(sousCommande.codeOtpFailedAttempts || 0); // Préserve les tentatives déjà comptabilisées.
+                updatePayload['vendorsOrders.$[elem].codeOtpLockedUntil'] = sousCommande.codeOtpLockedUntil || null; // Préserve un verrouillage encore applicable.
+            } // Termine la préparation du code lors de la prise en charge.
         }
 
         if (statutLivree) {
             updatePayload['vendorsOrders.$[elem].codeOtp'] = null;
+            updatePayload['vendorsOrders.$[elem].codeOtpExpiresAt'] = null; // Supprime l’expiration avec le code consommé.
+            updatePayload['vendorsOrders.$[elem].codeOtpFailedAttempts'] = 0; // Efface le compteur après la livraison confirmée.
+            updatePayload['vendorsOrders.$[elem].codeOtpLockedUntil'] = null; // Efface le verrouillage après la livraison confirmée.
         }
 
         const result = await Order.updateOne(
@@ -995,7 +1030,40 @@ const getAcheteurOrders = async (req, res) => {
             .populate('acheteurId', 'nom prenom email')
             .sort({ createdAt: -1 });
 
-        return res.status(200).json(orders);
+        const maintenantOtp = new Date(); // Utilise une seule heure de référence pour toutes les commandes de la réponse.
+        const commandesPourReponse = []; // Prépare une réponse contenant les OTP déchiffrés uniquement pour l’acheteur connecté.
+        for (const commande of orders) { // Traite chaque commande appartenant à l’acheteur authentifié.
+            const commandePourReponse = commande.toObject(); // Crée un objet de réponse indépendant du document Mongoose.
+            let commandeModifiee = false; // Suit les migrations ou expirations à enregistrer pour cette commande.
+            const sousCommandes = commande.vendorsOrders || []; // Récupère les colis vendeur attachés à cette commande.
+            for (let index = 0; index < sousCommandes.length; index += 1) { // Parcourt chaque colis sans exposer les données d’un autre acheteur.
+                const sousCommande = sousCommandes[index]; // Récupère le document Mongoose du colis.
+                const sousCommandePourReponse = commandePourReponse.vendorsOrders[index]; // Récupère son objet destiné au client.
+                delete sousCommandePourReponse.codeOtpExpiresAt; // N’expose pas la date interne d’expiration du code.
+                delete sousCommandePourReponse.codeOtpFailedAttempts; // N’expose pas le compteur interne d’échecs.
+                delete sousCommandePourReponse.codeOtpLockedUntil; // N’expose pas la durée interne de blocage.
+                if (!sousCommande.codeOtp) { // Ignore les colis sans code de livraison actif.
+                    continue; // Passe au colis suivant sans modifier son contenu.
+                } // Termine le contrôle des OTP absents.
+                const expirationOtp = obtenirExpirationOtp(sousCommande); // Lit uniquement l’expiration enregistrée avec ce code.
+                if (!expirationOtp || expirationOtp <= maintenantOtp) { // Masque et invalide tout OTP expiré ou sans date fiable.
+                    sousCommandePourReponse.codeOtp = null; // Empêche l’interface client d’afficher un code périmé.
+                    sousCommande.codeOtp = null; // Supprime le code périmé de la base de données.
+                    sousCommande.codeOtpExpiresAt = null; // Efface l’expiration qui ne protège plus aucun code.
+                    sousCommande.codeOtpFailedAttempts = 0; // Réinitialise les tentatives de l’ancien code.
+                    sousCommande.codeOtpLockedUntil = null; // Efface le blocage associé à l’ancien code.
+                    commandeModifiee = true; // Marque la commande pour persister l’invalidation.
+                    continue; // Ne déchiffre ni ne renvoie un code expiré.
+                } // Termine le traitement des OTP expirés.
+                sousCommandePourReponse.codeOtp = dechiffrerCodeOtp(sousCommande.codeOtp); // Déchiffre le code uniquement pour l’acheteur propriétaire de la commande.
+            } // Termine le traitement des colis de cette commande.
+            if (commandeModifiee) { // Enregistre uniquement les commandes dont un OTP a été migré ou invalidé.
+                await commande.save(); // Persiste la protection des OTP sans changer leur affichage côté client.
+            } // Termine l’enregistrement conditionnel.
+            commandesPourReponse.push(commandePourReponse); // Ajoute la représentation sécurisée de la commande à la réponse.
+        } // Termine le traitement de toutes les commandes de l’acheteur.
+
+        return res.status(200).json(commandesPourReponse); // Renvoie les codes déchiffrés uniquement à leur acheteur.
     } catch (error) {
         console.error('Erreur lors de la récupération des commandes acheteur :', error);
         return res.status(400).json({ error: error.message });
@@ -1123,6 +1191,9 @@ const annulerCommandeParVendeur = async (req, res, next) => {
             if (articlesActifsSousCommande.length === 0) {
                 sousCommande.statutVendeur = 'annulée';
                 sousCommande.codeOtp = null;
+                sousCommande.codeOtpExpiresAt = null; // Efface l’expiration du code annulé.
+                sousCommande.codeOtpFailedAttempts = 0; // Efface les tentatives du code annulé.
+                sousCommande.codeOtpLockedUntil = null; // Efface le verrouillage du code annulé.
             }
 
             const articlesActifsCommande = commande.vendorsOrders.flatMap(sousCommandeVendeur =>
@@ -1256,6 +1327,9 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
             if (articlesActifs.length === 0) {
                 sousCommande.statutVendeur = 'annulée par acheteur';
                 sousCommande.codeOtp = null;
+                sousCommande.codeOtpExpiresAt = null; // Efface l’expiration du code annulé par l’acheteur.
+                sousCommande.codeOtpFailedAttempts = 0; // Efface les tentatives du code annulé par l’acheteur.
+                sousCommande.codeOtpLockedUntil = null; // Efface le verrouillage du code annulé par l’acheteur.
             }
 
             // Les totaux de la commande parent correspondent à la somme des articles

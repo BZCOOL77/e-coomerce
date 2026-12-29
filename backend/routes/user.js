@@ -2,9 +2,11 @@ const express = require("express");
 const router = express.Router();
 const userctrl = require("../controller/user");
 const auth = require('../middleware/auth');
+const createLoginRateLimiter = require("../middleware/loginRateLimit"); // Charge la fabrique du limiteur de connexion partagé.
+const loginRateLimiter = createLoginRateLimiter(); // Crée une seule instance du limiteur pour cette application.
 
 router.post("/inscrire", userctrl.inscrire);
-router.post("/seconnecter", userctrl.seconnecter);
+router.post("/seconnecter", loginRateLimiter, userctrl.seconnecter); // Limite les échecs avant d'appeler le contrôleur d'authentification.
 router.post("/sedeconnecter", userctrl.sedeconnecter);
 // Route publique pour que les clients voient les vendeurs
 // La route de recherche est distincte de la liste complète et reçoit son terme via ?q=.

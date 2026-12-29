@@ -94,6 +94,9 @@ const vendorSubOrderSchema = new mongoose.Schema({
         default: null
     },
     codeOtp: { type: String, default: null },
+    codeOtpExpiresAt: { type: Date, default: null }, // Mémorise l’expiration du code de livraison.
+    codeOtpFailedAttempts: { type: Number, default: 0 }, // Compte les codes erronés pendant la période de validité.
+    codeOtpLockedUntil: { type: Date, default: null }, // Mémorise la fin du blocage après cinq échecs.
 
     // Totaux de cette sous-commande vendeur uniquement.
     // Exemple : si le vendeur X a 3 articles, son sous-total ne contient que ses 3 articles.
