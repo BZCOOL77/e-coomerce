@@ -124,7 +124,7 @@ function afficherProduits(produits) {
                     <span class="product-category">${echapperHTML(produit.categorie || 'Sélection')}</span>
                     <h3 class="product-name">${echapperHTML(nom)}</h3>
                     ${affichageNote}
-                    <p class="product-price">${echapperHTML(produit.prix ?? 0)} ${echapperHTML(produit.devise || 'FC')}</p>
+                    <p class="product-price">${formaterPrix(produit.prix ?? 0, echapperHTML(produit.devise || 'FC'))}</p>
                     <p class="product-stock${estDisponible ? '' : ' out-of-stock'}">${echapperHTML(stockTexte)}</p>
                     <a class="product-detail-link" href="detail.html?id=${encodeURIComponent(id)}">Voir le produit</a>
                 </div>

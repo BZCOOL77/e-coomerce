@@ -13,7 +13,11 @@ const varianteProduitSchema = z.object({
         .min(0, { error: "Le stock de la variante ne peut pas être négatif." })
 });
 
-const categoriesProduit = ["Électronique", "Vêtements", "Alimentation", "Maison", "Autres"];
+const categoriesProduit = ["Électronique", "Vêtements", "Maison", "Autres",
+    'téléphone','chaussures', 'accessoires', 'bijoux', 'beauté', 'accessoire de mode',
+    'parfum', 'decorations', 'électronique', 'informatique', 'meubles', 'sport', 'loisirs', 'jardinage', 'outils', 'jouets', 'livres','vêtements pour enfants',
+    'vêtements pour femmes', 'vêtements pour hommes', 'pièces de rechange', 'épicerie', 'complement alimentaire', 'fournitures scolaires', 'bureau'
+];
 
 // pour creatProduct
 const createProductSchema = z.object({

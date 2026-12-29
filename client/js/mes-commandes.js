@@ -223,7 +223,7 @@ async function chargerMesAchats() {
                 || 'FC';
             // Les totaux TTC sont convertis et enregistrés en FC par le backend,
             // même si certains produits de la commande sont affichés en USD.
-            const affichageTotalCommande = `${totalTTC.toFixed(2)} FC`;
+            const affichageTotalCommande = formaterPrix(totalTTC, 'FC');
 
             let sousCommandesHtml = '';// Conteneur HTML pour les sous-commandes (colis vendeurs)
 
@@ -276,7 +276,7 @@ async function chargerMesAchats() {
                                         statut : ${statutArticle.toUpperCase()}
                                     </span>
                                 </div>
-                                <p class="article-meta">Quantité : <span class="numeric-value">${item.quantite || 1}</span>${affichageTaille} | Prix unitaire : <span class="numeric-value">${prixOriginal.toFixed(2)} ${deviseArticle}</span> | Total TTC : <span class="numeric-value numeric-value-total">${totalTTCArticle.toFixed(2)} ${deviseCalcul}</span></p>
+                                <p class="article-meta">Quantité : <span class="numeric-value">${item.quantite || 1}</span>${affichageTaille} | Prix unitaire : <span class="numeric-value">${formaterPrix(prixOriginal, deviseArticle)}</span> | Total TTC : <span class="numeric-value numeric-value-total">${formaterPrix(totalTTCArticle, deviseCalcul)}</span></p>
                                 <span class="article-tracking">${messageSuivi}</span>
                             </div>
                             <div class="article-actions">

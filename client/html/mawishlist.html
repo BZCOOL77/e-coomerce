@@ -1020,7 +1020,7 @@
                             <span class="product-badge">Produit</span>
                             <h3 class="product-name">${nomEscaped}</h3>
                             <p class="product-seller">Vendu par : ${vendeurEscaped}</p>
-                            <p class="product-price">${prix.toLocaleString('fr-FR')} ${devise}</p>
+                            <p class="product-price">${formaterPrix(prix, devise)}</p>
 
                             <!-- La wishlist affiche toutes les notes, y compris celles inférieures à 3. -->
                             <div class="product-rating" aria-live="polite">

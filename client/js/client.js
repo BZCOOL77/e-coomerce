@@ -73,8 +73,7 @@ if (catalogue) {
             // On récupère les informations du produit depuis la carte pour les ajouter au panier.
             const carte = btnPanier.closest('.carte');
             const nom = carte.querySelector('.nom').innerText;
-            const prixTexte = carte.querySelector('.prix').innerText;
-            const prix = prixTexte.replace(/[^\d.]/g, '');
+            const prix = btnPanier.dataset.prix;
             const image = carte.querySelector('img').src;
 
             ajouterAuPanier(id, nom, prix, image, vendeurId, btnPanier.dataset.devise);
@@ -252,7 +251,7 @@ function afficherProduits(produits) {
                 </div>
                 <div class="produit-info">
                     <h3 class="nom">${produit.nom}</h3>
-                    <p class="prix">${produit.prix} ${devise}</p>
+                    <p class="prix">${formaterPrix(produit.prix, devise)}</p>
                     <div class="product-rating" aria-live="polite">
                         <span class="rating-stars" aria-label="Moyenne des notes"></span>
                         <span class="rating-value">0.0/5</span>
@@ -267,12 +266,12 @@ function afficherProduits(produits) {
                     </p>
 
             ${aDesVariantes ? '' : estEpuise ? `
-                <button class="ajouter-panier btn-disabled" disabled style="background-color: #cbd5e0; cursor: not-allowed;" data-id="${produit._id}" data-vendeur="${produit.vendeurId}" data-devise="${devise}">
+                <button class="ajouter-panier btn-disabled" disabled style="background-color: #cbd5e0; cursor: not-allowed;" data-id="${produit._id}" data-prix="${echapperHTML(produit.prix ?? 0)}" data-vendeur="${produit.vendeurId}" data-devise="${devise}">
                     <i class="fa-solid fa-ban"></i>
                     <span>Indisponible</span>
                 </button>
             ` : `
-                <button class="ajouter-panier" data-id="${produit._id}" data-vendeur="${produit.vendeurId}" data-devise="${devise}">
+                <button class="ajouter-panier" data-id="${produit._id}" data-prix="${echapperHTML(produit.prix ?? 0)}" data-vendeur="${produit.vendeurId}" data-devise="${devise}">
                     <i class="fa-solid fa-cart-plus"></i>
                     <span>Ajouter au panier</span>
                 </button>

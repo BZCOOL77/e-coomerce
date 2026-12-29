@@ -5,3 +5,16 @@ const CONFIG = {
     
 
 };
+
+window.formaterPrix = function (montant, devise = 'FC') {
+    const valeurNumerique = Number(montant);
+    if (!Number.isFinite(valeurNumerique)) {
+        throw new TypeError('Le prix doit être un nombre fini.');
+    }
+
+    const valeurFormatee = new Intl.NumberFormat('de-DE', {
+        maximumFractionDigits: 2
+    }).format(valeurNumerique);
+
+    return `${valeurFormatee} ${devise}`;
+};

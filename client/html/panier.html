@@ -118,7 +118,7 @@
             <div class="item-infos">
                 <h3>${item.nom}</h3>
                 ${item.taille && item.taille !== 'Unique' ? `<p class="taille-article">Taille : ${echapperHTML(item.taille)}</p>` : ''}
-                <p class="prix">${item.prix.toFixed(2)} ${echapperHTML(item.devise || 'FC')}</p>
+                <p class="prix">${formaterPrix(item.prix, echapperHTML(item.devise || 'FC'))}</p>
                 <div class="item-quantite">
                     <button type="button" class="btn-qty" aria-label="Diminuer la quantité" onclick="modifierQuantite(${index}, -1)">-</button>
                     <span>${item.quantite}</span>
@@ -127,7 +127,7 @@
                 <button type="button" class="btn-supprimer" onclick="supprimerArticle(${index})">Supprimer</button>
             </div>
             <div class="item-sous-total">
-                ${(item.prix * item.quantite).toFixed(2)} ${echapperHTML(item.devise || 'FC')}
+                ${formaterPrix(item.prix * item.quantite, echapperHTML(item.devise || 'FC'))}
             </div>
         </div>
     `).join('');
@@ -169,7 +169,7 @@ function calculerTotal(panier) {
     });
 
     const totalFormate = Array.from(totauxParDevise, ([devise, total]) =>
-        `${total.toFixed(2)} ${devise}`
+        formaterPrix(total, echapperHTML(devise))
     ).join(' | ') || '0.00';
     document.getElementById('sous-total').innerText = totalFormate;
     document.getElementById('total-global').innerText = totalFormate;

@@ -30,7 +30,9 @@ const thingSchema = mongoose.Schema({
         required: [true, 'La catégorie est obligatoire'],
         trim: true,
         //  catégories autorisées
-        enum: ['Électronique', 'Vêtements', 'Alimentation', 'Maison', 'Autres'] 
+        enum: ['Électronique', 'Vêtements', 'Alimentation', 'Maison', 'Autres','téléphone', 'chaussures', 'accessoires', 'bijoux', 'beauté', 'accessoire de mode',
+             'parfum', 'decorations', 'électronique', 'informatique', 'meubles', 'sport', 'loisirs', 'jardinage', 'outils', 'jouets', 'livres','vêtements pour enfants',
+              'vêtements pour femmes', 'vêtements pour hommes', 'pièces de rechange', 'épicerie', 'complement alimentaire', 'fournitures scolaires', 'bureau'] 
     },
 
     // 📊 CHAMPS COMPTEURS (Optimisation) pour avis 

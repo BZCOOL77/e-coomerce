@@ -325,7 +325,10 @@
                 }
 
                 productName.innerText = product.nom || 'Produit';
-                productPrice.innerText = `${Number(parseFloat(String(product.prix || '0').replace(/[^\d,.-]/g, '').replace(',', '.')) || 0).toLocaleString('fr-FR')} ${product.devise || 'FC'}`;
+                productPrice.innerText = formaterPrix(
+                    Number(parseFloat(String(product.prix || '0').replace(/[^\d,.-]/g, '').replace(',', '.')) || 0),
+                    product.devise || 'FC'
+                );
                 productDescription.innerText = product.description || 'Aucune description disponible pour ce produit.';
 
                 const vendeur = product?.vendeurId?.boutique?.nomBoutique || product?.vendeurId?.name || product?.vendeur || 'Boutique Officielle';
