@@ -149,6 +149,14 @@ function echapperHTMLCommande(value) {
     })[caractere]);
 }
 
+function echapperArgumentHTMLCommande(value) {
+    const argumentJS = JSON.stringify(String(value ?? ''))
+        .replace(/</g, '\\u003c')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+    return echapperHTMLCommande(argumentJS);
+}
+
 // Assigne un rang à chaque statut pour guider la progression du colis
 // dans l’interface vendeur sans ignorer les étapes intermédiaires.
 function getStatusRank(statut) {
@@ -356,25 +364,25 @@ async function chargerMesVentes() {
                 const peutAnnuler = peutAnnulerCommande(statutArticle);
 
                 articlesHtml += `
-                    <div class="ligne-commande commande-card ${estLivree ? 'commande-livree' : ''}" data-statut="${statutArticle}" data-recherche="${normaliserTexteRecherche(`${idColis} ${nomAcheteur} ${nomProduit} ${descriptionProduit}`)}">
+                    <div class="ligne-commande commande-card ${estLivree ? 'commande-livree' : ''}" data-statut="${echapperHTMLCommande(statutArticle)}" data-recherche="${echapperHTMLCommande(normaliserTexteRecherche(`${idColis} ${nomAcheteur} ${nomProduit} ${descriptionProduit}`))}">
                         <div class="col-image commande-header">
-                            <img src="${imageSrc}" alt="${nomProduit}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 5px;">
+                            <img src="${echapperHTMLCommande(imageSrc)}" alt="${echapperHTMLCommande(nomProduit)}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 5px;">
                         </div>
                         <div class="col-infos">
                             <div class="info-main">
-                                <span class="info-item"><span class="info-label">Nom :</span> <span class="info-value">${nomProduit}</span></span>
-                                <span class="badge statut-${normaliserStatut(statutArticleAffiche).replace(/ /g,'-')}">${statutArticleAffiche}</span>
+                                <span class="info-item"><span class="info-label">Nom :</span> <span class="info-value">${echapperHTMLCommande(nomProduit)}</span></span>
+                                <span class="badge statut-${echapperHTMLCommande(normaliserStatut(statutArticleAffiche).replace(/ /g,'-'))}">${echapperHTMLCommande(statutArticleAffiche)}</span>
                             </div>
                             <div class="info-secondary">
-                                <span class="info-item"><span class="info-label">Description :</span> <span class="info-value">${descriptionProduit || 'Pas de description'}</span></span>
-                                <span class="info-item"><span class="info-label">Prix :</span> <span class="info-value">${prixProduit} ${deviseProduit}</span></span>
-                                <span class="info-item"><span class="info-label">Qté :</span> <span class="info-value">${quantite}</span></span>
+                                <span class="info-item"><span class="info-label">Description :</span> <span class="info-value">${echapperHTMLCommande(descriptionProduit || 'Pas de description')}</span></span>
+                                <span class="info-item"><span class="info-label">Prix :</span> <span class="info-value">${echapperHTMLCommande(prixProduit)} ${echapperHTMLCommande(deviseProduit)}</span></span>
+                                <span class="info-item"><span class="info-label">Qté :</span> <span class="info-value">${echapperHTMLCommande(quantite)}</span></span>
                                 ${tailleSelectionnee && tailleSelectionnee !== 'Unique' ? `<span class="info-item"><span class="info-label">Taille choisie :</span> <span class="info-value">${echapperHTMLCommande(tailleSelectionnee)}</span></span>` : ''}
                             </div>
                         </div>
                         <div class="actions-statut">
                             ${peutAnnuler ? `
-                                <button class="btn-action btn-annuler" onclick="annulerCommande('${orderId}', '${idColis}', '${itemId || ''}')">
+                                <button class="btn-action btn-annuler" onclick="annulerCommande(${echapperArgumentHTMLCommande(orderId)}, ${echapperArgumentHTMLCommande(idColis)}, ${echapperArgumentHTMLCommande(itemId || '')})">
                                     <i class="fa-solid fa-xmark" aria-hidden="true"></i> Annuler
                                 </button>
                             ` : (estAnnuleeParAcheteur ? '<span class="annulee-acheteur"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Annulée par l\'acheteur</span>' : (estAnnulee ? '<span><i class="fa-solid fa-xmark" aria-hidden="true"></i> Vente annulée par le vendeur</span>' : (estLivree ? '<span><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Vente terminée</span>' : '')))}
@@ -387,7 +395,7 @@ async function chargerMesVentes() {
             // La facture est liée au colis, et non à chaque article séparément.
             // Le vendeur télécharge donc une seule facture pour tous les
             // articles de ce colis.
-                let boutonFacture = `<button onclick="telechargerFacturePDF('${idColis}')" class="btn-pdf">
+                let boutonFacture = `<button onclick="telechargerFacturePDF(${echapperArgumentHTMLCommande(idColis)})" class="btn-pdf">
                                         <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Télécharger ma facture (PDF)
                                         </button>`;
 
@@ -404,22 +412,22 @@ async function chargerMesVentes() {
             // Le résumé et les actions sont séparés pour clarifier la carte sans toucher aux handlers.
             // À l'étape d'attribution, seul le vendeur peut générer le code que le livreur devra saisir.
             container.innerHTML += `
-                <section class="colis-block" data-statut="${statutGlobal}" data-recherche="${rechercheBloc}">
+                <section class="colis-block" data-statut="${echapperHTMLCommande(statutGlobal)}" data-recherche="${echapperHTMLCommande(rechercheBloc)}">
                     <header class="colis-header">
                         <div class="colis-summary">
-                            <h2>Colis: ${idColis}</h2>
-                            <p><strong>Acheteur:</strong> ${nomAcheteur} ${emailAcheteur ? `• <a href="mailto:${emailAcheteur}">${emailAcheteur}</a>` : ''}</p>
-                            <p class="colis-statut-global"><strong>Statut global:</strong> <span class="badge statut-${statutGlobal.toLowerCase().replace(/ /g,'-')}">${statutGlobal}</span></p>
+                            <h2>Colis: ${echapperHTMLCommande(idColis)}</h2>
+                            <p><strong>Acheteur:</strong> ${echapperHTMLCommande(nomAcheteur)} ${emailAcheteur ? `• <a href="mailto:${echapperHTMLCommande(emailAcheteur)}">${echapperHTMLCommande(emailAcheteur)}</a>` : ''}</p>
+                            <p class="colis-statut-global"><strong>Statut global:</strong> <span class="badge statut-${echapperHTMLCommande(statutGlobal.toLowerCase().replace(/ /g,'-'))}">${echapperHTMLCommande(statutGlobal)}</span></p>
                         </div>
                         <div class="colis-tools">
                             ${boutonFacture}
                             <div class="colis-actions">
                                 ${statutWorkflowColis === 'attribuee a un livreur'
                                 ? (colis.vendeurAConfirmeRemise
-                                    ? `<button class="btn-action btn-suivant" onclick="confirmerRemiseAuLivreur('${idColis}', false)"><i class="fa-solid fa-key" aria-hidden="true"></i> Réafficher le code de remise</button>`
-                                    : `<button class="btn-action btn-suivant" onclick="confirmerRemiseAuLivreur('${idColis}', true)"><i class="fa-solid fa-handshake" aria-hidden="true"></i> Confirmer la remise et afficher le code</button>`)
+                                    ? `<button class="btn-action btn-suivant" onclick="confirmerRemiseAuLivreur(${echapperArgumentHTMLCommande(idColis)}, false)"><i class="fa-solid fa-key" aria-hidden="true"></i> Réafficher le code de remise</button>`
+                                    : `<button class="btn-action btn-suivant" onclick="confirmerRemiseAuLivreur(${echapperArgumentHTMLCommande(idColis)}, true)"><i class="fa-solid fa-handshake" aria-hidden="true"></i> Confirmer la remise et afficher le code</button>`)
                                 : (peutAfficherBoutonProgression(statutGlobal, prochainStatutColis)
-                                    ? `<button class="btn-action btn-suivant" onclick="changerStatutColis('${idColis}', '${prochainStatutColis}')"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Passer le colis à : ${prochainStatutColis}</button>`
+                                    ? `<button class="btn-action btn-suivant" onclick="changerStatutColis(${echapperArgumentHTMLCommande(idColis)}, ${echapperArgumentHTMLCommande(prochainStatutColis)})"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Passer le colis à : ${echapperHTMLCommande(prochainStatutColis)}</button>`
                                     : (prochainStatutColis ? `<span class="badge-attente-acheteur"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> En attente de livraison (livreur)</span>` : ''))
                                 }
                             </div>

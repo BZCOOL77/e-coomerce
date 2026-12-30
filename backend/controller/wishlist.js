@@ -3,13 +3,26 @@ const User = require('../models/user');
 const Thing = require('../models/Thing');
 const logger = require('../utilitaire/logger');
 const { PROJECTION_VENDEUR_PUBLIC, serialiserVendeurPublic } = require('../utilitaire/vendeurpublic');
+const { toggleWishlistBodySchema } = require('../zodeschema/wishlist');
 
 /**
  * 1. AJOUTER / RETIRER UN PRODUIT DES FAVORIS (Toggle)
  */
 exports.toggleWishlist = async (req, res) => {
+  const validation = toggleWishlistBodySchema.safeParse(req.body);
+  if (!validation.success) {
+    return res.status(400).json({
+      error: validation.error.issues[0].message,
+      details: validation.error.issues.map(issue => ({
+        champ: issue.path.join("."),
+        message: issue.message
+      }))
+    });
+  }
+
+  const { productId } = validation.data;
+
   try {
-    const { productId } = req.body;
     const userId = req.auth.userId; // Récupéré du token JWT par le middleware auth
 
     // Récupérer l'utilisateur
