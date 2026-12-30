@@ -2,6 +2,7 @@ const express = require('express');
 const app = express();
 const mongoose = require('mongoose');
 const Thing = require('./models/Thing');
+const logger = require('./utilitaire/logger');
 
 const productsroutes = require('./routes/products');// Importer les routes des produits
 const userroutes = require('./routes/user');// Importer les routes client d'authentification
@@ -23,8 +24,14 @@ mongoose.connect(url, {
   serverSelectionTimeoutMS: 10000,
   bufferTimeoutMS: 10000
 })
-  .then(() => console.log('Connexion à MongoDB réussie ! 🔥'))
-  .catch((err) => console.log('Le bébé boude encore : ', err));
+  .then(() => logger.info('application', 'connexion_mongodb_reussie', 'Connexion à MongoDB établie.'))
+  .catch(error => logger.error(
+    'application',
+    'connexion_mongodb_echouee',
+    'Impossible d’établir la connexion à MongoDB.',
+    {},
+    error
+  ));
 
 app.use(express.json());// Middleware pour parser les requêtes JSON
 
@@ -49,7 +56,10 @@ app.use('/api/reviews', reviewroutes);
 // Middleware pour gérer les routes des favoris
 app.use('/api/wishlist', wishlistRoutes);
 
-console.log("Routes d'authentification chargées !");
+// Cette trace confirme l'enregistrement des groupes de routes sans afficher de données de requête.
+logger.info('application', 'routes_enregistrees', 'Les routes API ont été enregistrées.', {
+  nombreGroupesRoutes: 6
+});
 
 
 module.exports = app;

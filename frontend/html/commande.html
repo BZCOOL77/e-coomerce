@@ -130,6 +130,14 @@ function normaliserTexteRecherche(value) {
         .replace(/\s+/g, ' ');
 }
 
+function afficherLibelleStatut(statut) {
+    const statutClasse = classerStatut(statut);
+    if (statutClasse === 'pret pour ramassage') return 'Prêt pour ramassage';
+    if (statutClasse === 'attribuee a un livreur') return 'attribuée a un livreur';
+    if (statutClasse === 'annulee par le vendeur') return 'annulée par le vendeur';
+    return statut;
+}
+
 // Échappe le texte de taille avant son insertion dans le HTML d'une commande.
 function echapperHTMLCommande(value) {
     return String(value ?? '').replace(/[&<>"']/g, caractere => ({
@@ -147,24 +155,24 @@ function getStatusRank(statut) {
     const statutNorm = normaliserStatut(statut);
 
     if (!statutNorm) return 0;
-    if (['annulee', 'annulee par acheteur', 'annulee par l acheteur'].includes(statutNorm)) return 0;
+    if (['annulee par le vendeur', 'annulee par acheteur', 'annulee par l acheteur'].includes(statutNorm)) return 0;
     if (statutNorm === 'en attente') return 1;//si le statut est "en attente", on le considère comme le premier rang
     if (statutNorm === 'en cours') return 2;
-    if (statutNorm === 'expediee') return 3;
-    if (['attribueealivreur', 'attribuéeAlivreur', 'attribuee au livreur', 'attribueealivreur'].includes(statutNorm)) return 4;
+    if (statutNorm === 'pret pour ramassage') return 3;
+    if (statutNorm === 'attribuee a un livreur') return 4;
     if (['prise en charge', 'prise encharge', 'priseencharge'].includes(statutNorm)) return 5;
     if (['livree', 'livreee', 'livre'].includes(statutNorm)) return 6;
     if (['echec de livraison', 'echec livraison', 'echec de livraisons', 'echec_de_livraison'].includes(statutNorm)) return 8;
 
-    return 2;
+    return 0;
 }
 
 // Retourne le prochain statut proposé au vendeur.
 //
 // Parcours normal d'un colis :
-//   en attente -> En cours -> expédiée -> attribuéeAlivreur
+//   en attente -> En cours -> Prêt pour ramassage -> attribuée a un livreur
 //
-// Après "attribuéeAlivreur", le colis est pris en charge par le livreur.
+// Après "attribuée a un livreur", le colis est pris en charge par le livreur.
 // Le vendeur ne doit donc plus pouvoir le faire progresser depuis cette page.
 function nextStatusFor(statut) {
     const rank = getStatusRank(statut);
@@ -173,9 +181,9 @@ function nextStatusFor(statut) {
         case 1:
             return 'En cours';
         case 2:
-            return 'expédiée';
+            return 'Prêt pour ramassage';
         case 3:
-            return 'attribuéeAlivreur';
+            return 'attribuée a un livreur';
         case 4:
             return 'prise en charge';
         case 5:
@@ -191,10 +199,7 @@ function estStatutLivreur(statut) {
     const statutNorm = normaliserStatut(statut);
 
     return [
-        'attribuéeAlivreur',
-        'attribueealivreur',
-        'attribuee au livreur',
-        'attribuee alivreur',
+        'attribuee a un livreur',
         'prise en charge',
         'priseencharge',
         'livree',
@@ -203,7 +208,7 @@ function estStatutLivreur(statut) {
         'livrée',
         'echec de livraison',
         'echec livraison',
-        'annulee',
+        'annulee par le vendeur',
         'annulee par acheteur'
     ].includes(statutNorm);
 }
@@ -211,7 +216,7 @@ function estStatutLivreur(statut) {
 // Le vendeur peut annuler uniquement une commande qui est encore sous son
 // contrôle. Tous les statuts livreur, terminaux ou inconnus sont refusés.
 function peutAnnulerCommande(statut) {
-    return ['en attente', 'en cours', 'expediee'].includes(classerStatut(statut));
+    return ['en attente', 'en cours', 'pret pour ramassage'].includes(classerStatut(statut));
 }
 
 // Vérifie si le bouton de progression peut être affiché au vendeur.
@@ -305,6 +310,7 @@ async function chargerMesVentes() {
             const emailAcheteur = colis.acheteur ? (colis.acheteur.email || '') : (colis.acheteurId ? colis.acheteurId.email : '');
             const idColis = colis.colisGroupId || colis._id;
             const prochainStatutColis = nextStatusFor(statutGlobal);
+            const statutWorkflowColis = classerStatut(colis.statutVendeur || statutGlobal);
 
             // On construit d'abord le HTML de chaque article. Il sera ensuite
             // placé à l'intérieur du bloc HTML correspondant au colis.
@@ -343,8 +349,9 @@ async function chargerMesVentes() {
                 // Le statut brut sert à l'affichage, tandis que le statut
                 // classé sert aux comparaisons métier (livré, annulé, etc.).
                 const statutArticleClasse = classerStatut(statutArticle);
+                const statutArticleAffiche = afficherLibelleStatut(statutArticle);
                 const estLivree = statutArticleClasse === 'livree';
-                const estAnnulee = ['annulee', 'annulee par vendeur'].includes(statutArticleClasse);
+                const estAnnulee = statutArticleClasse === 'annulee par le vendeur';
                 const estAnnuleeParAcheteur = statutArticleClasse === 'annulee par acheteur';
                 const peutAnnuler = peutAnnulerCommande(statutArticle);
 
@@ -356,7 +363,7 @@ async function chargerMesVentes() {
                         <div class="col-infos">
                             <div class="info-main">
                                 <span class="info-item"><span class="info-label">Nom :</span> <span class="info-value">${nomProduit}</span></span>
-                                <span class="badge statut-${statutArticle.toLowerCase().replace(/ /g,'-')}">${statutArticle}</span>
+                                <span class="badge statut-${normaliserStatut(statutArticleAffiche).replace(/ /g,'-')}">${statutArticleAffiche}</span>
                             </div>
                             <div class="info-secondary">
                                 <span class="info-item"><span class="info-label">Description :</span> <span class="info-value">${descriptionProduit || 'Pas de description'}</span></span>
@@ -370,7 +377,7 @@ async function chargerMesVentes() {
                                 <button class="btn-action btn-annuler" onclick="annulerCommande('${orderId}', '${idColis}', '${itemId || ''}')">
                                     <i class="fa-solid fa-xmark" aria-hidden="true"></i> Annuler
                                 </button>
-                            ` : (estAnnuleeParAcheteur ? '<span class="annulee-acheteur"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Annulée par l\'acheteur</span>' : (estAnnulee ? '<span><i class="fa-solid fa-xmark" aria-hidden="true"></i> Vente annulée</span>' : (estLivree ? '<span><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Vente terminée</span>' : '')))}
+                            ` : (estAnnuleeParAcheteur ? '<span class="annulee-acheteur"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Annulée par l\'acheteur</span>' : (estAnnulee ? '<span><i class="fa-solid fa-xmark" aria-hidden="true"></i> Vente annulée par le vendeur</span>' : (estLivree ? '<span><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Vente terminée</span>' : '')))}
                         </div>
                        
                     </div>
@@ -395,6 +402,7 @@ async function chargerMesVentes() {
             }).join(' ')}`);
 
             // Le résumé et les actions sont séparés pour clarifier la carte sans toucher aux handlers.
+            // À l'étape d'attribution, seul le vendeur peut générer le code que le livreur devra saisir.
             container.innerHTML += `
                 <section class="colis-block" data-statut="${statutGlobal}" data-recherche="${rechercheBloc}">
                     <header class="colis-header">
@@ -406,9 +414,13 @@ async function chargerMesVentes() {
                         <div class="colis-tools">
                             ${boutonFacture}
                             <div class="colis-actions">
-                                ${peutAfficherBoutonProgression(statutGlobal, prochainStatutColis)
-                                ? `<button class="btn-action btn-suivant" onclick="changerStatutColis('${idColis}', '${prochainStatutColis}')"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Passer le colis à : ${prochainStatutColis}</button>`
-                                : (prochainStatutColis ? `<span class="badge-attente-acheteur"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> En attente de livraison (livreur)</span>` : '')
+                                ${statutWorkflowColis === 'attribuee a un livreur'
+                                ? (colis.vendeurAConfirmeRemise
+                                    ? `<button class="btn-action btn-suivant" onclick="confirmerRemiseAuLivreur('${idColis}', false)"><i class="fa-solid fa-key" aria-hidden="true"></i> Réafficher le code de remise</button>`
+                                    : `<button class="btn-action btn-suivant" onclick="confirmerRemiseAuLivreur('${idColis}', true)"><i class="fa-solid fa-handshake" aria-hidden="true"></i> Confirmer la remise et afficher le code</button>`)
+                                : (peutAfficherBoutonProgression(statutGlobal, prochainStatutColis)
+                                    ? `<button class="btn-action btn-suivant" onclick="changerStatutColis('${idColis}', '${prochainStatutColis}')"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Passer le colis à : ${prochainStatutColis}</button>`
+                                    : (prochainStatutColis ? `<span class="badge-attente-acheteur"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> En attente de livraison (livreur)</span>` : ''))
                                 }
                             </div>
                         </div>
@@ -463,8 +475,7 @@ async function chargerMesVentes() {
 }
 
 // Normalise un statut pour le rendre comparable.
-// Exemple : "Expédiée", "expediee" et "expediee" deviennent une valeur
-// comparable malgré les accents, les majuscules, les tirets ou les underscores.
+// Normalise les accents, les majuscules, les tirets et les espaces.
 function normaliserStatut(statut) {
     return (statut || '')
         .toString()
@@ -488,7 +499,7 @@ function normaliserStatut(statut) {
 // car elle gère les statuts réels présents en base et laisse une marge
 // pour des nouveaux statuts ajoutés plus tard.
 // Classe les statuts reçus en familles métier simples pour l’interface.
-// Cela permet de reconnaître correctement les valeurs issues de la base, y compris "attribuéeAlivreur".
+// Cela permet de traiter uniformément les statuts canoniques issus de la base.
 function classerStatut(statut) {
     const statutNorm = normaliserStatut(statut);
 
@@ -499,23 +510,16 @@ function classerStatut(statut) {
         'en attente': 'en attente',
         'en cours': 'en cours',
         'encours': 'en cours',
-        'expediee': 'expediee',
-        'expedie': 'expediee',
-        'attribuee a livreur': 'attribueealivreur',
-        'attribueealivreur': 'attribueealivreur',
-        'attribuee au livreur': 'attribueealivreur',
-        'attribuee alivreur': 'attribueealivreur',
+        'pret pour ramassage': 'pret pour ramassage',
+        'attribuee a un livreur': 'attribuee a un livreur',
         'prise en charge': 'prise en charge',
         'livree': 'livree',
         'livreee': 'livree',
         'echec de livraison': 'echec de livraison',
         'echec livraison': 'echec de livraison',
-        'annulee': 'annulee',
-        'annuler': 'annulee',
         'annulee par acheteur': 'annulee par acheteur',
         'annulee par l acheteur': 'annulee par acheteur',
-        'annulee par vendeur': 'annulee par vendeur',
-        'annulee par le vendeur': 'annulee par vendeur'
+        'annulee par le vendeur': 'annulee par le vendeur'
     };
 
     if (mappingStatuts[statutNorm]) {
@@ -524,13 +528,10 @@ function classerStatut(statut) {
 
     // Fallback souple pour les nouveaux statuts :
     // on regarde les mots-clés uniquement s'ils correspondent à des familles métier.
-    if (statutNorm.includes('annule')) return 'annulee';
     if (statutNorm.includes('livre')) return 'livree';
     if (statutNorm.includes('echec') && statutNorm.includes('livraison')) return 'echec de livraison';
     if (statutNorm.includes('attente')) return 'en attente';
     if (statutNorm.includes('cours') || statutNorm.includes('prepar') || statutNorm.includes('trait') || statutNorm.includes('charge')) return 'en cours';
-    if (statutNorm.includes('exped')) return 'expediee';
-    if (statutNorm.includes('attribue') && statutNorm.includes('livreur')) return 'attribuee a livreur';
 
     return statutNorm;
 }
@@ -605,9 +606,9 @@ function determinerOngletStatut(statut) {
     const statutClasse = classerStatut(statut);
 
     if (statutClasse === 'en attente') return 'en-attente';
-    if (['en cours', 'expediee'].includes(statutClasse)) return 'traitement';
-    if (['attribueealivreur', 'prise en charge', 'echec de livraison'].includes(statutClasse)) return 'chez-livreur';
-    if (['livree', 'annulee', 'annulee par acheteur', 'annulee par vendeur'].includes(statutClasse)) return 'historique';
+    if (['en cours', 'pret pour ramassage'].includes(statutClasse)) return 'traitement';
+    if (['attribuee a un livreur', 'prise en charge', 'echec de livraison'].includes(statutClasse)) return 'chez-livreur';
+    if (['livree', 'annulee par acheteur', 'annulee par le vendeur'].includes(statutClasse)) return 'historique';
 
     return 'traitement';
 }
@@ -640,6 +641,36 @@ async function changerStatutColis(colisGroupId, nouveauStatut) {
     } catch (err) {
         console.error(err);
         alert('Erreur réseau lors du changement de statut du colis.');
+    } finally {
+        document.getElementById('overlay').classList.remove('active');
+        document.getElementById('loader').classList.remove('active');
+    }
+}
+
+// Le vendeur confirme la remise réelle avant que le backend ne génère ou réaffiche son code temporaire.
+async function confirmerRemiseAuLivreur(colisGroupId, confirmerRemisePhysique) {
+    if (confirmerRemisePhysique
+        && !confirm('Confirmez-vous avoir remis physiquement ce colis au livreur ? Le code sera affiché pour qu’il le saisisse.')) return;
+
+    document.getElementById('overlay').classList.add('active');
+    document.getElementById('loader').classList.add('active');
+    try {
+        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/colis/${encodeURIComponent(colisGroupId)}/remise/code`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || `Erreur HTTP ${response.status}`);
+        }
+        const expiration = data.expireLe ? new Date(data.expireLe).toLocaleTimeString() : 'dans dix minutes';
+        alert(`Montrez ce code au livreur pour qu’il le saisisse : ${data.codeRamassage}\nIl expire à ${expiration}.`);
+        await chargerMesVentes();
+    } catch (err) {
+        console.error('Erreur de génération du code de remise :', err);
+        alert(`Erreur : ${err.message || 'Impossible de générer le code de remise.'}`);
     } finally {
         document.getElementById('overlay').classList.remove('active');
         document.getElementById('loader').classList.remove('active');

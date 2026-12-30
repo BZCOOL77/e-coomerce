@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
     <script src="../js/url.js"></script>
     <link rel="stylesheet" href="../css/panier.css">
+    <link rel="stylesheet" href="../css/notifications.css">
+    <script src="../js/notifications.js"></script>
 <link rel="icon" type="image/svg+xml" href="../icon/nsoko-favicon.svg">
 </head>
 <body>
@@ -234,7 +236,7 @@ async function validerPanierEtCommander() {
 
     let panier = JSON.parse(localStorage.getItem('panier_NSOKO')) || [];
     if (panier.length === 0) {
-        alert("Votre panier est vide ! 🛒");
+        afficherModale("Votre panier est vide !", { type: 'info', title: 'Panier vide' });
         return;
     }
 
@@ -256,7 +258,7 @@ async function validerPanierEtCommander() {
     }
 
     if (articlesToProcess.length === 0) {
-        alert("Aucun article valide dans le panier.");
+        afficherModale("Aucun article valide dans le panier.", { type: 'error', title: 'Commande impossible' });
         return;
     }
 
@@ -282,7 +284,7 @@ async function validerPanierEtCommander() {
 
     const token = localStorage.getItem('token');
     if (!token) {
-        alert("Veuillez vous connecter pour passer la commande.");
+        afficherModale("Veuillez vous connecter pour passer la commande.", { type: 'info', title: 'Connexion requise' });
         return;
     }
 
@@ -308,15 +310,20 @@ async function validerPanierEtCommander() {
 
         if (response.ok) {
             localStorage.setItem('panier_NSOKO', JSON.stringify([]));
-            alert("🎉 Toutes vos commandes ont été validées avec succès !");
+            await afficherModale("Toutes vos commandes ont été validées avec succès !", { type: 'success', title: 'Commande confirmée' });
             window.location.href = 'mes-commandes.html';
         } else {
-            alert(`❌ Impossible de valider la commande : ${data.error || 'Erreur serveur'}`);
+            afficherModale(
+                data.error
+                    ? `Impossible de valider la commande : ${data.error}`
+                    : 'Impossible de valider votre commande. Vérifiez votre connexion puis réessayez.',
+                { type: 'error', title: 'Validation de la commande impossible' }
+            );
         }
 
     } catch (error) {
         console.error("Erreur réseau globale", error);
-        alert("❌ Erreur réseau. Impossible de contacter le serveur.");
+        afficherModale("Impossible de valider votre commande. Vérifiez votre connexion puis réessayez.", { type: 'error', title: 'Connexion au serveur impossible' });
     } finally {
         isSubmittingOrder = false;
         setCommanderLoading(false);

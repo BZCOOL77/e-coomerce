@@ -350,8 +350,7 @@ body {
     border: 1px solid #bae6fd;
 }
 
-.statut-expediee,
-.statut-expédiée {
+.statut-pret-pour-ramassage {
     background-color: #ede9fe;
     color: #6d28d9;
     border: 1px solid #ddd6fe;
@@ -364,8 +363,8 @@ body {
     border: 1px solid #bbf7d0;
 }
 
-.statut-annulee,
-.statut-annulée,
+.statut-annulée-par-le-vendeur,
+.statut-annulee-par-le-vendeur,
 .statut-annulee-par-acheteur,
 .statut-annulée-par-acheteur {
     background-color: #fee2e2;
@@ -575,6 +574,25 @@ body {
     text-align: right;
 }
 
+.btn-renouveler-otp {
+    min-height: 38px;
+    margin-top: 0.55rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid rgba(47, 91, 255, 0.2);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.btn-renouveler-otp:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
 .commande-card-wrapper h3 {
     color: var(--primary-strong) !important;
     overflow-wrap: anywhere;
@@ -644,6 +662,15 @@ body {
     color: var(--muted);
     font-size: 0.76rem;
     line-height: 1.55;
+}
+
+.article-failure-reason {
+    flex: 1 1 100%;
+    color: #b42318;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
 }
 
 .article-meta .numeric-value {

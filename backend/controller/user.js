@@ -3,6 +3,8 @@ const UserHistory = require("../models/userhistorique");//on importe le modèle 
 const bcrypt = require("bcryptjs");//on importe bcrypt pour le hachage des mots de passe
 const jwt = require("jsonwebtoken");//on importe jsonwebtoken pour la création de tokens d'authentification
 const jwtSecret = require("../config/jwt");
+const logger = require("../utilitaire/logger");
+const { PROJECTION_VENDEUR_PUBLIC, serialiserVendeurPublic } = require("../utilitaire/vendeurpublic");
 const {
     inscriptionClientSchema,
     connexionUserSchema,
@@ -52,9 +54,20 @@ exports.inscrire = (req, res, next) => {
                             { expiresIn: '24h' }
                         )
                     }))
-            .catch(error => res.status(400).json({ error }));
+            .catch(error => {
+                        logger.error('comptes', 'inscription_enregistrer_compte', 'Échec de la sauvegarde du compte nouvellement créé.', {
+                            utilisateurId: user._id
+                        }, error);
+                if (error?.code === 11000 || error?.errors?.email?.kind === 'unique') {
+                    return res.status(409).json({ error: 'Cette adresse email est déjà utilisée.' });
+                }
+                return res.status(500).json({ error: 'Impossible de créer le compte.' });
+            });
     })
-    .catch(error => res.status(500).json({ error }));
+    .catch(error => {
+        logger.error('comptes', 'inscription_hacher_mot_de_passe', 'Échec du hachage du mot de passe pendant l’inscription.', {}, error);
+        return res.status(500).json({ error: 'Impossible de créer le compte.' });
+    });
 
 };
 
@@ -95,9 +108,17 @@ exports.seconnecter = (req, res, next) => {
                 )
             });
         })
-        .catch(error => res.status(500).json({ error }));
+        .catch(error => {
+            logger.error('comptes', 'connexion_verifier_mot_de_passe', 'Échec technique de la vérification du mot de passe.', {
+                utilisateurId: user._id
+            }, error);
+            return res.status(500).json({ error: 'Impossible de se connecter pour le moment.' });
+        });
     })
-    .catch(error => res.status(500).json({ error }));
+    .catch(error => {
+        logger.error('comptes', 'connexion_rechercher_compte', 'Échec de la recherche du compte pendant la connexion.', {}, error);
+        return res.status(500).json({ error: 'Impossible de se connecter pour le moment.' });
+    });
 };
 
 
@@ -108,11 +129,14 @@ exports.sedeconnecter = (req, res, next) => {};
 
 
 //recuperer tout les vendeurs
-exports.getAllVendeurs = (req, res, next) => {
-    // On cherche tous les utilisateurs ayant le rôle 'vendeur'
-    User.find({ role: 'vendeur' }, 'nom email boutique') // On renvoie aussi les informations de la boutique
-        .then(vendeurs => res.status(200).json(vendeurs))
-        .catch(error => res.status(400).json({ error }));
+exports.getAllVendeurs = async (req, res) => {
+    try {
+        const vendeurs = await User.find({ role: 'vendeur' }, PROJECTION_VENDEUR_PUBLIC);
+        return res.status(200).json(vendeurs.map(serialiserVendeurPublic));
+    } catch (error) {
+        logger.error('comptes', 'recuperer_vendeurs', 'Échec de la récupération de la liste des vendeurs.', {}, error);
+        return res.status(500).json({ error: 'Impossible de récupérer les vendeurs.' });
+    }
 };
 
 
@@ -130,7 +154,9 @@ exports.getProfile = async (req, res, next) => {
         // On renvoie les infos de l'utilisateur (id, email, etc.)
         res.status(200).json(user);
     } catch (error) {
-        console.error("Erreur dans getProfile Controller :", error);
+        logger.error('comptes', 'recuperer_profil', 'Échec de la récupération du profil de l’utilisateur connecté.', {
+            utilisateurId: req.auth?.userId
+        }, error);
         res.status(500).json({ error: "Une erreur est survenue lors de la récupération du profil." });
     }
 };
@@ -284,8 +310,10 @@ exports.updateProfile = async (req, res) => {
         return res.status(400).json({ message: "Aucune donnée de profil à mettre à jour n'a été fournie." });
 
     } catch (error) {
-        console.error("Erreur lors de la mise à jour du profil :", error);
-        res.status(500).json({ error: error.message || "Une erreur est survenue lors de la mise à jour." });
+        logger.error('comptes', 'modifier_profil', 'Échec de la mise à jour du profil utilisateur.', {
+            utilisateurId: req.auth?.userId
+        }, error);
+        res.status(500).json({ error: "Une erreur est survenue lors de la mise à jour du profil." });
     }
 };
 
@@ -356,7 +384,9 @@ exports.updatePassword = async (req, res) => {
         res.status(200).json({ message: "Votre mot de passe a été modifié avec succès ! 🔒" });
 
     } catch (error) {
-        console.error("Erreur changement mot de passe :", error);
+        logger.error('comptes', 'modifier_mot_de_passe', 'Échec de la modification du mot de passe utilisateur.', {
+            utilisateurId: req.auth?.userId
+        }, error);
         res.status(500).json({ error: "Impossible de modifier le mot de passe." });
     }
 };
@@ -427,12 +457,14 @@ exports.devenirVendeur = async (req, res, next) => {
             
         };
 
-        console.log("Données reçues :", req.body);
-
-        // Traces temporaires pour vérifier si le blocage se produit pendant la sauvegarde MongoDB.
-        console.log('Début sauvegarde vendeur :', user._id);
+        // La requête brute n'est jamais journalisée car elle peut contenir des coordonnées privées.
+        logger.info('comptes', 'activation_vendeur_demarrage', 'Début de la sauvegarde du profil vendeur.', {
+            utilisateurId: user._id
+        });
         await user.save();
-        console.log('Sauvegarde vendeur terminée :', user._id);
+        logger.info('comptes', 'activation_vendeur_terminee', 'Sauvegarde du profil vendeur terminée.', {
+            utilisateurId: user._id
+        });
 
         // 4. Générer le nouveau Token JWT rafraîchi avec role: 'vendeur'
         const token = jwt.sign(
@@ -450,13 +482,15 @@ exports.devenirVendeur = async (req, res, next) => {
         });
 
     } catch (error) {
-        console.error("Erreur devenir vendeur :", error);
-        return res.status(500).json({ error: error.message || "Impossible de devenir vendeur." });
+        logger.error('comptes', 'activer_role_vendeur', 'Échec de la mise à jour du profil et du rôle vendeur.', {
+            utilisateurId: req.auth?.userId
+        }, error);
+        return res.status(500).json({ error: "Impossible de devenir vendeur pour le moment." });
     }
 };
 
 
-// Recherche les vendeurs par nom, prénom, email ou nom de boutique.
+// Recherche les vendeurs par nom, prénom ou nom de boutique.
 exports.searchVendeurs = async (req, res, next) => {
     const validation = searchVendeursSchema.safeParse(req.query);
 
@@ -483,17 +517,18 @@ exports.searchVendeurs = async (req, res, next) => {
         vendeurFilter.$or = [
             { nom: searchRegex },
             { prenom: searchRegex },
-            { email: searchRegex },
             { 'boutique.nomBoutique': searchRegex }
         ];
     }
 
     try {
-        // La projection limite les données renvoyées aux informations utiles à l'affichage.
-        const vendeurs = await User.find(vendeurFilter, 'nom prenom email boutique');
-        return res.status(200).json(vendeurs);
+        // La projection et le DTO empêchent l'envoi des coordonnées privées du vendeur.
+        const vendeurs = await User.find(vendeurFilter, PROJECTION_VENDEUR_PUBLIC);
+        return res.status(200).json(vendeurs.map(serialiserVendeurPublic));
     } catch (error) {
-        console.error('Erreur lors de la recherche des vendeurs :', error);
+        logger.error('comptes', 'rechercher_vendeurs', 'Échec de la recherche des vendeurs.', {
+            termeRecherchePresent: Boolean(query)
+        }, error);
         return res.status(500).json({ error: 'Impossible de rechercher les vendeurs.' });
     }
 };

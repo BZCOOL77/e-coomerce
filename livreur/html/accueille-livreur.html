@@ -587,7 +587,7 @@
     // INITIALISATION
     // =========================
     document.addEventListener('DOMContentLoaded', () => {
-      fetchCommandesExpediees();
+      fetchColisPretsPourRamassage();
       fetchProfile();
       initLogout();
       initEchecLivraisonModal();
@@ -615,9 +615,9 @@
     }
 
     // =========================
-    // RÉCUPÉRATION DES COMMANDES EXPÉDIÉES
+    // RÉCUPÉRATION DES COLIS PRÊTS AU RAMASSAGE
     // =========================
-    async function fetchCommandesExpediees() {
+    async function fetchColisPretsPourRamassage() {
       const container = document.getElementById('livraisonsContainer');
       const token = getAuthToken();
 
@@ -628,8 +628,8 @@
       }
 
       try {
-        // Requête vers l’API pour récupérer les commandes expédiées
-        const data = await requestJson(`${CONFIG.API_BASE_URL}/api/livreur/expediees`, {
+        // Requête vers l’API pour récupérer les colis prêts au ramassage
+        const data = await requestJson(`${CONFIG.API_BASE_URL}/api/livreur/pret-pour-ramassage`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -768,7 +768,7 @@
         longitude: items[0]?.longitude ?? items[0]?.adresseLivraison?.longitude ?? null,
         acheteur: items[0]?.acheteurId || {},
         vendeur: items[0]?.vendeurId || {},
-        statut: items[0]?.statut || 'expédiée'
+        statut: items[0]?.statut || 'Prêt pour ramassage'
       }));
     }
 
@@ -854,16 +854,19 @@
     function createColisCardHtml(groupe) {
       const acheteur = groupe.acheteur || {};
       const acheteurNom = escapeHtml(`${acheteur.prenom || ''} ${acheteur.nom || ''}`.trim() || 'Client anonyme');
-      const acheteurEmail = escapeHtml(acheteur.email || 'Email non fourni');
 
       const vendeur = groupe.vendeur || {};
       const vendeurNom = escapeHtml(`${vendeur.prenom || ''} ${vendeur.nom || ''}`.trim() || 'Vendeur inconnu');
 
       const adresseText = escapeHtml(formatAdresseLivraison(groupe.adresseLivraison));
       // On normalise le statut pour afficher l'adresse de retrait uniquement au moment de l'attribution.
-      const statutNorm = String(groupe.statut || '').toLowerCase().trim();
+      const statutNorm = String(groupe.statut || '').toLowerCase().trim()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[-_]/g, ' ')
+        .replace(/\s+/g, ' ');
       // On vérifie que le colis est attribué avant de préparer l'adresse de la boutique.
-      const estAttribueAuLivreur = statutNorm === 'attribuéealivreur' || statutNorm === 'attribuealivreur';
+      const estAttribueAuLivreur = statutNorm === 'attribuee a un livreur';
       // On formate l'adresse boutique reçue sans modifier l'adresse de livraison du client.
       const adresseRecuperationText = estAttribueAuLivreur && groupe.adresseRecuperation
         ? escapeHtml(formatAdresseLivraison(groupe.adresseRecuperation))
@@ -885,15 +888,15 @@
       }, 0);
 
       const montantAffiche = totalAmount > 0 ? `${totalAmount.toFixed(2)} €` : 'Non défini';
-      const statutBrut = String(groupe.statut || 'expédiée');
+      const statutBrut = String(groupe.statut || 'Prêt pour ramassage');
       const statut = escapeHtml(statutBrut);
       const estPrisEnCharge = statutNorm === 'prise en charge' || statutNorm === 'prise-en-charge' || statutNorm === 'priseencharge';
       const displayId = escapeHtml(groupe.groupeKey || '---');
-      const actionLabel = estPrisEnCharge ? 'Marquer comme Livrée' : 'Prendre en charge';
 
       // Sécurisation de l’ID pour l’utiliser dans une chaîne JavaScript
       const safeActionId = String(groupe.groupeKey || '').replace(/'/g, "\\'");
 
+      // À l'étape « attribuée », le livreur saisit le code donné par le vendeur ; l'OTP client reste réservé à la livraison finale.
       // Construction du HTML des articles du colis
       const articlesHtml = groupe.commandes.map(cmd => {
         const produit = cmd.produitId || {};
@@ -917,7 +920,6 @@
             <div class="group-summary">
               <div class="info-group"><strong><i class="fas fa-store"></i> Vendeur :</strong> ${vendeurNom}</div>
               <div class="info-group"><strong><i class="fas fa-user"></i> Acheteur :</strong> ${acheteurNom}</div>
-              <div class="info-group"><strong><i class="fas fa-envelope"></i> Email de l'acheteur :</strong> ${acheteurEmail}</div>
               <div class="info-group"><strong><i class="fas fa-money-bill-wave"></i> Total TTC :</strong> ${montantAffiche}</div>
             </div>
 
@@ -970,9 +972,15 @@
                   <i class="fas fa-times-circle"></i> Échec de livraison
                 </button>
               </div>
-            ` : `<button class="btn-livrer" type="button" onclick="prendreEnCharge('${safeActionId}')">
-              <i class="fas fa-box-open"></i> Prendre en charge
-            </button>`}
+            ` : estAttribueAuLivreur ? `
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <label for="ramassage-code-${safeActionId}">Code de remise fourni par le vendeur :</label>
+                <input class="otp-livraison-input" id="ramassage-code-${safeActionId}" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code à 6 chiffres" maxlength="6">
+                <button class="btn-livrer" type="button" onclick="confirmerReceptionColis('${safeActionId}')">
+                  <i class="fas fa-box-open"></i> Saisir le code et confirmer la réception
+                </button>
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
@@ -993,23 +1001,35 @@
       }, 'Impossible de mettre à jour le statut du colis.');
     }
 
-    async function prendreEnCharge(groupId) {
+    // La validation définitive du code et de l'affectation se fait côté backend, jamais dans cette interface.
+    async function confirmerReceptionColis(groupId) {
       const token = getAuthToken();
-
       if (!token || token === 'Bearer ') {
         alert('Vous devez être connecté.');
         return;
       }
-
-      if (!confirm('Confirmez que vous prenez en charge ce colis ?')) return;
+      const input = document.getElementById(`ramassage-code-${groupId}`);
+      const codeRamassage = input?.value.trim() || '';
+      if (!/^\d{6}$/.test(codeRamassage)) {
+        alert('Saisissez le code à six chiffres fourni par le vendeur.');
+        input?.focus();
+        return;
+      }
+      if (!confirm('Confirmez-vous avoir physiquement reçu le colis du vendeur et saisi le code qu’il vous a fourni ?')) return;
 
       try {
-        await updateColisStatus(groupId, { statut: 'prise en charge' });
-
-        alert('Statut mis à jour en prise en charge');
-        fetchCommandesExpediees();
+        await requestJson(`${CONFIG.API_BASE_URL}/api/orders/colis/${encodeURIComponent(groupId)}/remise/confirmer-livreur`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: token
+          },
+          body: JSON.stringify({ codeRamassage })
+        }, 'Le code est invalide ou le vendeur doit d’abord générer le code de remise.');
+        alert('Prise en charge confirmée par les deux parties.');
+        fetchColisPretsPourRamassage();
       } catch (error) {
-        console.error('Erreur prise en charge :', error);
+        console.error('Erreur de confirmation de réception :', error);
         alert(`Erreur : ${error.message}`);
       }
     }
@@ -1078,7 +1098,7 @@
 
         alert('Statut mis à jour en livré');
         masquerFormulaireOtp(groupId);
-        fetchCommandesExpediees();
+        fetchColisPretsPourRamassage();
       } catch (error) {
         console.error('Erreur mise à jour statut :', error);
         alert(`Erreur : ${error.message}`);
@@ -1109,7 +1129,7 @@
         });
 
         alert('Statut mis à jour en échec de livraison');
-        fetchCommandesExpediees();
+        fetchColisPretsPourRamassage();
       } catch (error) {
         console.error('Erreur échec de livraison :', error);
         alert(`Erreur : ${error.message}`);

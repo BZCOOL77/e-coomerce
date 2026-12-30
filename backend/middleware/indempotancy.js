@@ -1,5 +1,6 @@
 // middleware/idempotency.js
 const Order = require('../models/Order');
+const logger = require('../utilitaire/logger');
 
 module.exports = async (req, res, next) => {
   // 1. Récupération de la clé depuis les headers
@@ -23,7 +24,7 @@ module.exports = async (req, res, next) => {
       // Doublon détecté ! On renvoie directement la commande déjà créée avec un statut 200
       return res.status(200).json({
         message: 'Commande déjà enregistrée (doublon réseau évité).',
-        order: existingOrder
+        order: { _id: existingOrder._id }
       });
     }
 
@@ -32,6 +33,10 @@ module.exports = async (req, res, next) => {
     next();
 
   } catch (error) {
-    return res.status(500).json({ error: error.message });
+    // Ne jamais journaliser la clé elle-même : l'identifiant de l'acheteur suffit au diagnostic.
+    logger.error('commandes', 'verifier_idempotence', 'Échec de la vérification de la requête idempotente.', {
+      acheteurId: req.auth?.userId
+    }, error);
+    return res.status(500).json({ error: 'Impossible de vérifier cette requête.' });
   }
 };

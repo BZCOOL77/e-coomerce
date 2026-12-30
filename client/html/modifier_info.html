@@ -6,11 +6,13 @@
     <meta name="theme-color" content="#0B0F1A">
     <title>Modifier mes informations | NSOKO</title>
     <script src="../js/url.js"></script>
+    <script src="../js/notifications.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/client.css">
     <link rel="stylesheet" href="../css/modifier_info.css">
+    <link rel="stylesheet" href="../css/notifications.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   
 <link rel="icon" type="image/svg+xml" href="../icon/nsoko-favicon.svg">
@@ -276,8 +278,8 @@
         });
 
         if (!token) {
-            alert('Vous devez être connecté pour modifier vos informations.');
-            window.location.href = 'connexion.html';
+            afficherModale('Vous devez être connecté pour modifier vos informations.', { type: 'info', title: 'Connexion requise' })
+                .then(() => { window.location.href = 'connexion.html'; });
         }
         //ON CHARGE LES INFORMATIONS DE L'UTILISATEUR POUR LES AFFICHER DANS LE FORMULAIRE
         async function chargerProfil() {
@@ -424,7 +426,7 @@
             }
         });
 
-        chargerProfil();
+        if (token) chargerProfil();
     </script>
 </body>
 </html>

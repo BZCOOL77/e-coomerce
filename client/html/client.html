@@ -10,10 +10,12 @@
 
      <!-- 1. Feuilles de style CSS (Toujours dans le <head>) -->
      <link rel="stylesheet" href="../css/client.css">
+     <link rel="stylesheet" href="../css/notifications.css">
      <!-- Font Awesome pour les icônes -->
      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 
-     <!-- 2. Scripts JavaScript (Avec defer partout pour respecter l'ordre exact) -->
+     <!-- 2. Notifications disponibles avant les scripts différés -->
+     <script src="../js/notifications.js"></script>
      <script src="../js/url.js" defer></script>
     <script src="../js/ratings.js" defer></script>
      <script src="../js/client.js" defer></script>
@@ -353,8 +355,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     if (btnModifierInfo) btnModifierInfo.addEventListener('click', () => {
         // Redirection vers la page de modification des informations
-       alert("voulez vous modifier vos informations? vous serez redirigé vers la page de modification");
-        window.location.href = 'modifier_info.html';
+        afficherModale("Vous allez être redirigé vers la modification de vos informations.", { type: 'info', title: 'Modifier vos informations' })
+            .then(() => { window.location.href = 'modifier_info.html'; });
     });
     if (btnChangerPassword) btnChangerPassword.addEventListener('click', () => {
         // Redirection vers la page de changement de mot de passe
@@ -375,7 +377,7 @@ async function ouvrirProfil() {
     const token = localStorage.getItem('token');
 
     if (!token) {
-        alert("Oups ! Vous devez être connecté pour voir votre profil. 🔑");
+        await afficherModale("Vous devez être connecté pour voir votre profil.", { type: 'info', title: 'Connexion requise' });
         window.location.href = 'connexion.html'; // Redirection vers la page de connexion
         return;
     }

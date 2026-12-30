@@ -8,11 +8,13 @@
 
     <!-- Police / icônes utilitaires globales -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="../css/notifications.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
 
     <script src="../js/url.js" defer></script>
+    <script src="../js/notifications.js"></script>
     <!-- Moteur partagé utilisé pour afficher les étoiles avec remplissage partiel. -->
     <script src="../js/ratings.js" defer></script>
 
@@ -1100,7 +1102,7 @@
 
                 if (!response.ok) {
                     if (response.status === 401) {
-                        alert('Vous devez être connecté pour voir votre wishlist.');
+                        await afficherModale('Vous devez être connecté pour voir votre wishlist.', { type: 'info', title: 'Connexion requise' });
                         window.location.href = 'connexion.html';
                         return;
                     }
@@ -1122,7 +1124,7 @@
         async function retirerDesFavoris(productId) {
             const token = getToken();
             if (!token) {
-                alert('Veuillez vous reconnecter pour modifier votre wishlist.');
+                await afficherModale('Veuillez vous reconnecter pour modifier votre wishlist.', { type: 'info', title: 'Connexion requise' });
                 window.location.href = 'connexion.html';
                 return;
             }
@@ -1145,7 +1147,7 @@
                 await chargerWishlist();
             } catch (error) {
                 console.error('Erreur suppression wishlist :', error);
-                alert(error.message || 'Erreur lors de la suppression du favori.');
+                afficherModale(error.message || 'Erreur lors de la suppression du favori.', { type: 'error', title: 'Suppression impossible' });
             }
         }
 
@@ -1153,6 +1155,7 @@
             const buttons = document.querySelectorAll('[data-cart-id]:not(:disabled)');
             const addAllButton = document.getElementById('add-all-btn');
             const taillesManquantes = [];
+            let produitsAjoutes = 0;
 
             buttons.forEach(button => {
                 const carte = button.closest('.wishlist-card');
@@ -1173,10 +1176,22 @@
                     button.dataset.cartDevise,
                     tailleSelectionnee ? tailleSelectionnee.value : 'Unique'
                 );
+                produitsAjoutes += 1;
             });
 
+            const afficherConfirmationAjout = () => {
+                if (produitsAjoutes === 1) {
+                    afficherToast('Produit ajouté au panier.', { type: 'success', duration: 2200 });
+                } else if (produitsAjoutes > 1) {
+                    afficherToast(`${produitsAjoutes} produits ajoutés au panier.`, { type: 'success', duration: 2200 });
+                }
+            };
+
             if (taillesManquantes.length > 0) {
-                alert(`Sélectionnez une taille pour ces produits avant de les ajouter : ${taillesManquantes.join(', ')}`);
+                afficherModale(`Sélectionnez une taille pour ces produits avant de les ajouter : ${taillesManquantes.join(', ')}`, { type: 'info', title: 'Taille requise' })
+                    .then(afficherConfirmationAjout);
+            } else {
+                afficherConfirmationAjout();
             }
 
             if (addAllButton) {
@@ -1243,6 +1258,7 @@
                     tailleSelectionnee ? tailleSelectionnee.value : 'Unique'
                 );
 
+                afficherToast('Produit ajouté au panier.', { type: 'success', duration: 2200 });
                 const oldText = btnCart.innerHTML;
                 btnCart.innerHTML = '<i class="fa-solid fa-check"></i><span>Ajouté !</span>';
                 setTimeout(() => {

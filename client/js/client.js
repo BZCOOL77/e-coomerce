@@ -59,17 +59,13 @@ if (catalogue) {
 
         if (btnDetail) {
             const id = btnDetail.dataset.id;
-            console.log("Direction -> Page Détails pour :", id);
             window.location.href = `detail.html?id=${id}`;
         }
 
         if (btnPanier) {
             const id = btnPanier.dataset.id;
             const vendeurId = btnPanier.dataset.vendeur;
-            
-            console.log("DEBUG - dataset.id :", id);
-            console.log("DEBUG - dataset.vendeur :", vendeurId);
-            
+
             // On récupère les informations du produit depuis la carte pour les ajouter au panier.
             const carte = btnPanier.closest('.carte');
             const nom = carte.querySelector('.nom').innerText;
@@ -77,6 +73,7 @@ if (catalogue) {
             const image = carte.querySelector('img').src;
 
             ajouterAuPanier(id, nom, prix, image, vendeurId, btnPanier.dataset.devise);
+            afficherToast('Produit ajouté au panier.', { type: 'success', duration: 2200 });
             btnPanier.innerHTML = '<i class="fa-solid fa-check"></i><span>Ajouté !</span>';
             setTimeout(() => {
                 btnPanier.innerHTML = '<i class="fa-solid fa-cart-plus"></i><span>Ajouter au panier</span>';
@@ -200,14 +197,13 @@ async function chargerProduits(categorie = '', event = null) {
         if (!response.ok) throw new Error("Le serveur ne répond pas correctement");
 
         const produits = await response.json();
-        console.log("Produits reçus du serveur :", produits); // DEBUG
         
         // LE PONT : On appelle la fonction d'affichage en lui passant les données
         afficherProduits(produits); 
 
     } catch (error) {
         console.error("Erreur lors du chargement :", error);
-        alert("Vérifiez que le Backend est lancé !");
+        afficherModale("Vérifiez votre connexion Internet puis réessayez.", { type: 'error', title: 'Chargement impossible' });
     } finally {
         hideLoading(); 
     }
@@ -235,8 +231,6 @@ function afficherProduits(produits) {
         // Les produits à variantes doivent être ajoutés depuis leur fiche détail,
         // où le client peut choisir la taille et la quantité correspondantes.
         const aDesVariantes = Array.isArray(produit.variantes) && produit.variantes.length > 0;
-        console.log("Produit complet :", produit); // DEBUG - Affiche TOUT
-        console.log("VendeurId du produit :", produit.vendeurId); // DEBUG - Affiche le vendeurId
 
         // Note moyenne du produit renvoyée par le backend sous la clé "averageRating".
         // On garde une valeur numérique sûre pour éviter les erreurs si le champ est absent.
@@ -371,7 +365,6 @@ function sauvegarderPanier(panier) {
 
 // 3. ACTION : Ajouter un produit ou augmenter sa quantité
 function ajouterAuPanier(id, nom, prix, image, vendeurId, devise) {
-    console.log("Ajout au panier - ID:", id, "VendeurID:", vendeurId); // DEBUG
     let panier = obtenirPanier();
     // Toujours comparer les IDs comme des chaînes
     const idStr = String(id);
@@ -380,7 +373,6 @@ function ajouterAuPanier(id, nom, prix, image, vendeurId, devise) {
     if (produitExistant) {
         produitExistant.quantite += 1;
         produitExistant.devise = devise || produitExistant.devise || 'FC';
-        console.log(`+1 pour ${nom} (Nouvelle qté: ${produitExistant.quantite})`);
     } else {
         const nouveauProduit = {
             id: idStr,
@@ -392,7 +384,6 @@ function ajouterAuPanier(id, nom, prix, image, vendeurId, devise) {
             devise: devise || 'FC'
         };
         panier.push(nouveauProduit);
-        console.log(`${nom} ajouté au panier !`);
     }
     sauvegarderPanier(panier);
 }

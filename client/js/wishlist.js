@@ -61,7 +61,7 @@ async function basculerFavori(productId) {
 
   // Si l'utilisateur n'est pas connecté, on le redirige vers la page connexion.
   if (!token) {
-    alert('Veuillez vous connecter pour enregistrer ce produit dans vos favoris !');
+    await afficherModale('Veuillez vous connecter pour enregistrer ce produit dans vos favoris.', { type: 'info', title: 'Connexion requise' });
     window.location.href = '../html/connexion.html';
     return false;
   }
@@ -78,7 +78,7 @@ async function basculerFavori(productId) {
 
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      alert('Erreur : ' + (data.error || 'Impossible de mettre à jour les favoris'));
+      afficherModale('Erreur : ' + (data.error || 'Impossible de mettre à jour les favoris'), { type: 'error', title: 'Mise à jour impossible' });
       return false;
     }
 
@@ -86,6 +86,7 @@ async function basculerFavori(productId) {
     return Boolean(data.isFavorite);
   } catch (error) {
     console.error('Erreur lors du toggle favori :', error);
+    await afficherModale('Impossible de contacter le serveur pour mettre à jour vos favoris.', { type: 'error', title: 'Mise à jour impossible' });
     return false;
   }
 }

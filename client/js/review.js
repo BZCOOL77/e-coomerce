@@ -64,7 +64,7 @@ document.getElementById('submit-review-btn').addEventListener('click', async (e)
   const commentText = document.getElementById('review-comment-text').value;
 
   if (!selectedStar) {
-    alert("Veuillez cliquer sur une étoile pour attribuer une note !");
+    afficherModale("Veuillez cliquer sur une étoile pour attribuer une note.", { type: 'info', title: 'Note manquante' });
     return;
   }
 
@@ -88,12 +88,12 @@ document.getElementById('submit-review-btn').addEventListener('click', async (e)
   const result = await response.json();
 
   if (response.ok) {
-    alert("Merci ! " + result.message);
+    afficherToast("Merci ! " + result.message, { type: 'success' });
     // On rafraîchit la moyenne et les avis affichés à l'écran
     fetchAndDisplayReviews();
   } else {
     // Si l'utilisateur n'a PAS acheté le produit, le backend renvoie l'erreur 403 ici !
-    alert("Erreur : " + result.error);
+    afficherModale("Erreur : " + result.error, { type: 'error', title: 'Envoi de l’avis impossible' });
   }
 });
 

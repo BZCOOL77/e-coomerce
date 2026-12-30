@@ -3,6 +3,7 @@ const Review = require('../models/review');
 const Order = require('../models/Order');
 const Thing = require('../models/Thing');
 const mongoose = require('mongoose');
+const logger = require('../utilitaire/logger');
 const MAX_REVIEW_COMMENT_LENGTH = 1000; // Limite la taille d'un avis pour éviter les entrées excessives.
 
 // Helper : Validation rapide du format des IDs MongoDB
@@ -147,7 +148,11 @@ exports.addReview = async (req, res) => {
     });
 
   } catch (error) {
-    return res.status(500).json({ error: error.message });
+    logger.error('avis', 'enregistrer_avis', 'Échec de l’enregistrement ou du calcul des compteurs de l’avis.', {
+      produitId: req.body?.productId,
+      utilisateurId: req.auth?.userId
+    }, error);
+    return res.status(500).json({ error: 'Impossible d’enregistrer votre avis.' });
   }
 };
 
@@ -177,6 +182,9 @@ exports.getProductReviews = async (req, res) => {
     });
 
   } catch (error) {
-    return res.status(500).json({ error: error.message });
+    logger.error('avis', 'recuperer_avis', 'Échec de la récupération des avis du produit.', {
+      produitId: req.params?.productId
+    }, error);
+    return res.status(500).json({ error: 'Impossible de récupérer les avis.' });
   }
 };

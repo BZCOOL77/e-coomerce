@@ -143,12 +143,8 @@ const annulerCommandeParAcheteurBodySchema = z.object(annulationCommandeBodyShap
 const statutAliasVersCanonique = {
     "en cours": "En cours",
     "encours": "En cours",
-    "expediee": "expédiée",
-    "expedie": "expédiée",
-    "attribueealivreur": "attribuéeAlivreur",
-    "attribuee a livreur": "attribuéeAlivreur",
-    "attribuee alivreur": "attribuéeAlivreur",
-    "attribuee au livreur": "attribuéeAlivreur",
+    "pret pour ramassage": "Prêt pour ramassage",
+    "attribuee a un livreur": "attribuée a un livreur",
     "prise en charge": "prise en charge",
     "priseencharge": "prise en charge",
     "livree": "livrée",
@@ -175,8 +171,8 @@ const statutColisSchema = z.string()
     })
     .pipe(z.enum([
         "En cours",
-        "expédiée",
-        "attribuéeAlivreur",
+        "Prêt pour ramassage",
+        "attribuée a un livreur",
         "prise en charge",
         "livrée",
         "echec de livraison"
@@ -215,6 +211,17 @@ const updateColisStatutParamsSchema = z.object({
 const updateColisStatutBodySchema = z.object(updateColisStatutBodyShape)
     .superRefine(verifierOtpLivraison);
 
+const remiseRamassageParamsSchema = z.object({
+    colisGroupId: colisGroupIdSchema
+});
+
+// Le code saisi par le livreur doit rester un code numérique à six chiffres.
+const confirmerRemiseRamassageBodySchema = z.object({
+    codeRamassage: z.string()
+        .trim()
+        .regex(/^\d{6}$/, { error: "Le code de ramassage doit contenir 6 chiffres." })
+});
+
 // Cette route accepte aussi le colisGroupId facultatif pour les commandes mono-colis.
 const updateStatutParamsSchema = z.object({
     id: idCommandeSchema
@@ -235,6 +242,8 @@ module.exports = {
     downloadInvoiceQuerySchema,
     updateColisStatutParamsSchema,
     updateColisStatutBodySchema,
+    remiseRamassageParamsSchema,
+    confirmerRemiseRamassageBodySchema,
     updateStatutParamsSchema,
     updateStatutBodySchema
 };

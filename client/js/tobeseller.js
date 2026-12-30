@@ -127,7 +127,7 @@ form.addEventListener("submit", async (event) => {
     const token = localStorage.getItem("token");
     // On empêche l'envoi d'une requête invalide si l'utilisateur n'est pas connecté.
     if (!token || token === "null" || token === "undefined") {
-        alert("Votre session a expiré. Veuillez vous reconnecter avant de créer votre boutique.");
+        await afficherModale("Votre session a expiré. Veuillez vous reconnecter avant de créer votre boutique.", { type: 'error', title: 'Session expirée' });
         return;
     }
 
@@ -168,11 +168,11 @@ form.addEventListener("submit", async (event) => {
         }
         localStorage.setItem("role", data.role || "vendeur");
 
-        alert("Votre demande pour devenir vendeur a bien été enregistrée.");
+        await afficherModale("Votre demande pour devenir vendeur a bien été enregistrée.", { type: 'success', title: 'Demande enregistrée' });
         window.location.href = "../html/client.html";
     } catch (error) {
         // On affiche la cause réelle afin que l'utilisateur sache pourquoi la soumission a échoué.
-        alert(`Création de la boutique impossible : ${error.message}`);
+        afficherModale(`Création de la boutique impossible : ${error.message}`, { type: 'error', title: 'Création impossible' });
         console.error("Erreur lors de la création de la boutique :", error);
         geoStatus.textContent = error.message || "Le serveur ne répond pas.";
         geoStatus.style.color = "#b42318";

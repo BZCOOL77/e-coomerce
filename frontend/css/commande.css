@@ -364,8 +364,7 @@ main {
 
 .badge.statut-en-cours,
 .badge.statut-chez-livreur,
-.badge.statut-expediee,
-.badge.statut-expédiée {
+.badge.statut-pret-pour-ramassage {
     background: #e3f2ff;
     color: #15558a;
 }
@@ -376,8 +375,8 @@ main {
     color: #216b42;
 }
 
-.badge.statut-annulée,
-.badge.statut-annulee,
+.badge.statut-annulée-par-le-vendeur,
+.badge.statut-annulee-par-le-vendeur,
 .badge.statut-annulée-par-acheteur,
 .badge.statut-annulee-par-acheteur {
     background: #fde8e7;
@@ -997,8 +996,7 @@ main {
     color: var(--secondary-color);
 }
 
-.badge.statut-expédiée,
-.badge.statut-expediee {
+.badge.statut-pret-pour-ramassage {
     background: rgba(52, 152, 219, 0.14);
     color: #15558a;
 }
@@ -1009,8 +1007,8 @@ main {
     color: #2d7a4a;
 }
 
-.badge.statut-annulée,
-.badge.statut-annulee,
+.badge.statut-annulée-par-le-vendeur,
+.badge.statut-annulee-par-le-vendeur,
 .badge.statut-annulée-par-acheteur,
 .badge.statut-annulee-par-acheteur {
     background: rgba(231, 76, 60, 0.14);

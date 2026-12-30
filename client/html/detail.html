@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#0B0F1A">
     <title>Détails du Produit | NSOKO</title>
     <script src="../js/url.js"></script>
+    <script src="../js/notifications.js"></script>
     <script src="../js/ratings.js" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/client.css">
     <link rel="stylesheet" href="../css/detail.css">
+    <link rel="stylesheet" href="../css/notifications.css">
 <link rel="icon" type="image/svg+xml" href="../icon/nsoko-favicon.svg">
 </head>
 <body>
@@ -378,6 +380,7 @@
                             product.devise
                         );
 
+                        afficherToast('Produit ajouté au panier.', { type: 'success', duration: 2200 });
                         addToCartButton.innerText = 'Ajouté ! ✅';
                         setTimeout(() => addToCartButton.innerText = 'Ajouter au panier', 2000);
                     };
@@ -517,12 +520,12 @@
             const submitButton = document.getElementById('submit-review-btn');
 
             if (!selectedStar) {
-                alert('Veuillez choisir une note avant d’envoyer votre avis.');
+                afficherModale('Veuillez choisir une note avant d’envoyer votre avis.', { type: 'info', title: 'Note manquante' });
                 return;
             }
 
             if (!commentText || !commentText.value.trim()) {
-                alert('Veuillez écrire un commentaire avant de soumettre votre avis.');
+                afficherModale('Veuillez écrire un commentaire avant de soumettre votre avis.', { type: 'info', title: 'Commentaire manquant' });
                 return;
             }
 
@@ -548,7 +551,7 @@
                     throw new Error(result.error || 'Impossible d’envoyer l’avis');
                 }
 
-                alert('Merci ! ' + (result.message || 'Votre avis a bien été ajouté.'));
+                afficherToast('Merci ! ' + (result.message || 'Votre avis a bien été ajouté.'), { type: 'success' });
                 commentText.value = '';
                 document.querySelectorAll('input[name="rating"]').forEach(input => input.checked = false);
                 submitButton.innerText = 'Avis envoyé ✓';
@@ -560,7 +563,7 @@
 
             } catch (error) {
                 console.error('Erreur lors de l’envoi de l’avis :', error);
-                alert('Erreur : ' + error.message);
+                afficherModale('Erreur : ' + error.message, { type: 'error', title: 'Envoi de l’avis impossible' });
             }
         }
 

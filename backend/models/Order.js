@@ -45,10 +45,21 @@ const orderItemSchema = new mongoose.Schema({
     // Statut optionnel propre à l’article. Null signifie qu’il hérite du statut du colis vendeur.
     statut: {
         type: String,
-        enum: ['en attente', 'En cours', 'expédiée', 'attribuéeAlivreur', 'prise en charge', 'livrée', 'echec de livraison', 'annulée', 'annulée par acheteur'],
+        enum: ['en attente', 'En cours', 'Prêt pour ramassage', 'attribuée a un livreur', 'prise en charge', 'livrée', 'echec de livraison', 'annulée par le vendeur', 'annulée par acheteur'],
         default: null
     }
 });
+
+const remiseRamassageSchema = new mongoose.Schema({
+    codeChiffre: { type: String, default: null }, // Code vendeur chiffré jusqu'à sa saisie par le livreur.
+    codeExpireLe: { type: Date, default: null }, // Limite la durée pendant laquelle le code peut être utilisé.
+    tentativesEchouees: { type: Number, default: 0 }, // Empêche les essais illimités sur le code à six chiffres.
+    verrouilleJusqua: { type: Date, default: null }, // Applique le délai de blocage après trop d'erreurs.
+    vendeurConfirmePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    vendeurConfirmeLe: { type: Date, default: null },
+    livreurConfirmePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    livreurConfirmeLe: { type: Date, default: null }
+}, { _id: false });
 
 // -------------------------------------------------------------
 // 2. SOUS-COMMANDE VENDEUR
@@ -82,7 +93,7 @@ const vendorSubOrderSchema = new mongoose.Schema({
     // 🎯 STATUT DU COLIS VENDEUR (Ce que le client voit pour ce vendeur)
     statutVendeur: {
         type: String,
-        enum: ['en attente', 'En cours', 'expédiée', 'attribuéeAlivreur', 'prise en charge', 'livrée', 'echec de livraison', 'annulée', 'annulée par acheteur'],
+        enum: ['en attente', 'En cours', 'Prêt pour ramassage', 'attribuée a un livreur', 'prise en charge', 'livrée', 'echec de livraison', 'annulée par le vendeur', 'annulée par acheteur'],
         default: 'en attente'
     },
 
@@ -97,6 +108,9 @@ const vendorSubOrderSchema = new mongoose.Schema({
     codeOtpExpiresAt: { type: Date, default: null }, // Mémorise l’expiration du code de livraison.
     codeOtpFailedAttempts: { type: Number, default: 0 }, // Compte les codes erronés pendant la période de validité.
     codeOtpLockedUntil: { type: Date, default: null }, // Mémorise la fin du blocage après cinq échecs.
+    codeOtpRegenerationCount: { type: Number, default: 0 }, // Limite le nombre de renouvellements après la génération initiale.
+    // Conserve le code temporaire et les confirmations horodatées de la remise vendeur-livreur.
+    remiseRamassage: { type: remiseRamassageSchema, default: () => ({}) },
 
     // Totaux de cette sous-commande vendeur uniquement.
     // Exemple : si le vendeur X a 3 articles, son sous-total ne contient que ses 3 articles.

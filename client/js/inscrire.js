@@ -35,16 +35,16 @@ document.getElementById('signup-form').addEventListener('submit', async (e) => {
             localStorage.setItem('role', data.role); // C'est ça qui permet de s'en souvenir au prochain refresh
 
             // Succès !
-            alert("Compte créé avec succès ! Bienvenue chez NSOKO.");
+            await afficherModale("Compte créé avec succès ! Bienvenue chez NSOKO.", { type: 'success', title: 'Compte créé' });
             // On redirige vers la page de la boutique
             window.location.href = 'client.html';
         } else {
             // Le serveur a renvoyé une erreur (ex: email déjà utilisé)
-            alert("Erreur lors de l'inscription : " + (data.error || data.message));
+            await afficherModale("Erreur lors de l'inscription : " + (data.error || data.message), { type: 'error', title: 'Inscription impossible' });
         }
 
     } catch (error) {
         console.error("Erreur réseau :", error);
-        alert("Impossible de contacter le serveur. Vérifie s'il est bien lancé !");
+        await afficherModale("Impossible de contacter le serveur. Vérifie s'il est bien lancé !", { type: 'error', title: 'Connexion au serveur impossible' });
     }
 });

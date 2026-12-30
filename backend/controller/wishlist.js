@@ -1,5 +1,7 @@
 // controllers/wishlist.js
 const User = require('../models/user');
+const logger = require('../utilitaire/logger');
+const { PROJECTION_VENDEUR_PUBLIC, serialiserVendeurPublic } = require('../utilitaire/vendeurpublic');
 
 /**
  * 1. AJOUTER / RETIRER UN PRODUIT DES FAVORIS (Toggle)
@@ -42,7 +44,10 @@ exports.toggleWishlist = async (req, res) => {
     }
 
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    logger.error('favoris', 'modifier_favoris', 'Échec de la mise à jour des favoris de l’utilisateur.', {
+      utilisateurId: req.auth?.userId
+    }, error);
+    res.status(500).json({ error: 'Impossible de mettre à jour les favoris.' });
   }
 };
 
@@ -58,16 +63,28 @@ exports.getUserWishlist = async (req, res) => {
       path: 'wishlist',
       populate: {
         path: 'vendeurId',
-        select: 'nom prenom boutique' // On récupère la boutique et le nom du vendeur
+        select: PROJECTION_VENDEUR_PUBLIC
       }
     });
 
+    const wishlist = user ? user.wishlist.map(produit => {
+      if (!produit) return null;
+      const donneesProduit = produit.toObject();
+      if (donneesProduit.vendeurId) {
+        donneesProduit.vendeurId = serialiserVendeurPublic(donneesProduit.vendeurId);
+      }
+      return donneesProduit;
+    }) : [];
+
     res.status(200).json({ 
-      wishlist: user ? user.wishlist : [] 
+      wishlist
     });
 
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    logger.error('favoris', 'recuperer_favoris', 'Échec de la récupération de la liste des favoris.', {
+      utilisateurId: req.auth?.userId
+    }, error);
+    res.status(500).json({ error: 'Impossible de récupérer les favoris.' });
   }
 };
 
@@ -87,6 +104,9 @@ exports.getUserWishlistIds = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    logger.error('favoris', 'recuperer_ids_favoris', 'Échec de la récupération des identifiants favoris.', {
+      utilisateurId: req.auth?.userId
+    }, error);
+    res.status(500).json({ error: 'Impossible de récupérer les favoris.' });
   }
 };

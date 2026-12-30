@@ -8,7 +8,7 @@ const CLE_HISTORIQUE_LU = 'mes-commandes-historique-lu';
 let commandesAcheteur = [];
 let commandesChargees = false;
 // Statuts qui doivent apparaître dans l'onglet historique.
-const STATUTS_HISTORIQUES = ['annulee', 'annulee par acheteur', 'recue', 'livree', 'echec de livraison'];
+const STATUTS_HISTORIQUES = ['annulee par le vendeur', 'annulee par acheteur', 'recue', 'livree'];
 
 // Lancement automatique dès que la page HTML est prête
 document.addEventListener('DOMContentLoaded', chargerMesAchats);
@@ -150,11 +150,11 @@ function obtenirMessageSuivi(statut) {
 
     if (statutNormalise === 'en attente') return '⏳ En attente de validation du vendeur.';
     if (statutNormalise === 'en cours' || statutNormalise === 'encours') return '📦 Le vendeur prépare votre colis.';
-    if (statutNormalise === 'expédiée' || statutNormalise === 'expediee') return '🚀 Colis remis au transporteur ! En chemin.';
+    if (statutNormalise === 'pret pour ramassage') return '📦 Votre colis est prêt pour ramassage.';
     if (statutNormalise === 'livrée' || statutNormalise === 'livree') return '✅ Article reçu. Merci !';
-    if (statutNormalise === 'annulée par acheteur' || statutNormalise === 'annulee par acheteur') return '❌ Vous avez annulé cet article.';
-    if (statutNormalise === 'annulée' || statutNormalise === 'annulee') return '❌ Le vendeur a annulé cet article.';
-    if (statutNormalise === 'attribuéealivreur' || statutNormalise === 'attribueealivreur') return '🚚 Article attribué à un livreur.';
+    if (['annulee par acheteur', 'annulee par l acheteur'].includes(statutNormalise)) return '❌ Vous avez annulé cet article.';
+    if (statutNormalise === 'annulee par le vendeur') return '❌ Le vendeur a annulé cet article.';
+    if (statutNormalise === 'attribuee a un livreur') return '🚚 Article attribué à un livreur.';
     if (statutNormalise === 'prise en charge') return '📦 Le transporteur a pris en charge votre colis.';
     if (statutNormalise === 'reçue' || statutNormalise === 'recue') return 'Vous avez confirmé la réception du colis.';
     if (statutNormalise === 'echec de livraison') return 'La livraison a échoué.';
@@ -256,19 +256,38 @@ async function chargerMesAchats() {
                 const affichageOtpColis = (normaliserStatut(statutColis) === 'prise en charge' && codeOtpColis)
                     ? `<span class="colis-otp">Code OTP : ${codeOtpColis}</span>`
                     : '';
+                const boutonRenouvelerOtp = (
+                    normaliserStatut(statutColis) === 'prise en charge'
+                    && !codeOtpColis
+                )
+                    ? `<button type="button" class="btn-renouveler-otp" data-colis-id="${echapperHTML(idColis)}" onclick="renouvelerCodeOtpLivraison(this.dataset.colisId, this)">Générer un nouveau code de livraison</button>`
+                    : '';
 
                 let articlesHtml = '';
 
                 (sousCommande.items || []).forEach(item => {
                     const produit = item.produitId || {};
+                    const noteLivreur = String(item.notesLivreur || sousCommande.notesLivreur || '').trim();
                     articlesAffiches.push({
                         nom: produit.nom || 'Article',
-                        image: produit.image
+                        image: produit.image,
+                        noteLivreur
                     });
 
                     // Statut de l'article individuel s'il existe, sinon celui de sa sous-commande
                     const statutArticle = item.statut || statutColis;
                     const statutArticleNorm = normaliserStatut(statutArticle);
+                    const causeEchec = statutArticleNorm === 'echec de livraison' && noteLivreur
+                        ? '<span class="article-failure-reason"></span>'
+                        : '';
+                    const statutClasse = statutArticleNorm;
+                    const statutLibelle = statutClasse === 'pret pour ramassage'
+                        ? 'Prêt pour ramassage'
+                        : (statutClasse === 'attribuee a un livreur'
+                            ? 'attribuée a un livreur'
+                            : (statutClasse === 'annulee par le vendeur'
+                                ? 'annulée par le vendeur'
+                                : statutClasse.toUpperCase()));
                     const messageSuivi = obtenirMessageSuivi(statutArticle);
                     const produitId = produit._id || item.produitId;
                     const deviseArticle = echapperHTML(item.devise || produit.devise || deviseParDefaut);
@@ -288,9 +307,10 @@ async function chargerMesAchats() {
                             <div class="article-details">
                                 <div class="article-title-row">
                                     <h4></h4>
-                                    <span class="badge statut-${statutArticleNorm.replace(/ /g, '-')}">
-                                        statut : ${statutArticle.toUpperCase()}
+                                    <span class="badge statut-${statutClasse.replace(/ /g, '-')}">
+                                        statut : ${statutLibelle}
                                     </span>
+                                    ${causeEchec}
                                 </div>
                                 <p class="article-meta">Quantité : <span class="numeric-value">${item.quantite || 1}</span>${affichageTaille} | Prix unitaire : <span class="numeric-value">${formaterPrix(prixOriginal, deviseArticle)}</span> | Total TTC : <span class="numeric-value numeric-value-total">${formaterPrix(totalTTCArticle, deviseCalcul)}</span></p>
                                 <span class="article-tracking">${messageSuivi}</span>
@@ -318,6 +338,7 @@ async function chargerMesAchats() {
                                     📥 Facture de ce colis (PDF)
                                 </button>
                                 ${affichageOtpColis}
+                                ${boutonRenouvelerOtp}
                             </div>
                         </div>
                         <div class="colis-articles-list">
@@ -361,6 +382,8 @@ async function chargerMesAchats() {
                     image.src = sourceImage || 'placeholder.jpg';
                     image.alt = nom;
                     article.querySelector('.article-title-row h4').textContent = nom;
+                    const causeEchec = article.querySelector('.article-failure-reason');
+                    if (causeEchec) causeEchec.innerText = `Cause : ${String(produit.noteLivreur)}`;
                 });
             });
         });
@@ -403,6 +426,49 @@ async function chargerMesAchats() {
         document.getElementById('liste-achats').innerHTML = `<p style='color:red;'>${echapperHTML(err.message || 'Erreur lors de la récupération des données.')}</p>`;
     } finally {
         if (loader) loader.style.display = 'none';
+    }
+}
+
+// Une demande répétée après une coupure réseau retrouve le code déjà créé,
+// puis recharge l'historique au lieu de générer un autre code.
+async function renouvelerCodeOtpLivraison(colisGroupId, bouton) {
+    const token = localStorage.getItem('token');
+    if (!token) {
+        afficherModale('Session expirée. Veuillez vous reconnecter.', { type: 'error', title: 'Session expirée' });
+        return;
+    }
+
+    if (bouton?.disabled) return;
+    if (bouton) bouton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `${CONFIG.API_BASE_URL}/api/orders/colis/${encodeURIComponent(colisGroupId)}/otp-livraison/regenerer`,
+            {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            }
+        );
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            afficherModale(
+                data.error || 'Impossible de renouveler le code de livraison.',
+                { type: 'error', title: 'Renouvellement impossible' }
+            );
+            return;
+        }
+
+        afficherToast(data.message || 'Code de livraison actualisé.', { type: 'success' });
+        await chargerMesAchats();
+    } catch (error) {
+        console.error('Erreur réseau lors du renouvellement du code OTP :', error);
+        afficherModale(
+            'La demande n’a pas pu être confirmée. Actualisez votre historique avant de réessayer.',
+            { type: 'error', title: 'Connexion au serveur impossible' }
+        );
+    } finally {
+        if (bouton?.isConnected) bouton.disabled = false;
     }
 }
 
@@ -488,13 +554,13 @@ async function annulerArticleIndividuel(orderId, colisGroupId, itemId, produitId
             throw new Error(data.error || "Erreur lors de l'annulation");
         }
 
-        alert('✅ ' + data.message);
+        afficherToast(data.message, { type: 'success' });
         // Rechargement immédiat des données depuis la BD pour actualiser l'IHM
         chargerMesAchats();
 
     } catch (err) {
         console.error(err);
-        alert('❌ ' + err.message);
+        afficherModale(err.message, { type: 'error', title: 'Annulation impossible' });
     }
 }
 
@@ -504,7 +570,7 @@ async function annulerArticleIndividuel(orderId, colisGroupId, itemId, produitId
 async function telechargerFacturePDF(colisGroupId) {
     const token = localStorage.getItem('token');
     if (!token) {
-        alert("Session expirée. Veuillez vous reconnecter.");
+        afficherModale("Session expirée. Veuillez vous reconnecter.", { type: 'error', title: 'Session expirée' });
         return;
     }
 
@@ -532,6 +598,6 @@ async function telechargerFacturePDF(colisGroupId) {
 
     } catch (error) {
         console.error("Erreur de téléchargement :", error);
-        alert("Erreur lors du téléchargement de la facture PDF.");
+        afficherModale("Erreur lors du téléchargement de la facture PDF.", { type: 'error', title: 'Téléchargement impossible' });
     }
 }

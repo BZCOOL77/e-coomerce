@@ -1,6 +1,7 @@
 // Middleware pour restreindre l'accès aux routes réservées aux livreurs
 // Vérifie que l'utilisateur authentifié possède le rôle 'livreur' (ou 'admin').
 // Usage: router.get('/route', auth, livreurOnly, controller.method)
+const logger = require('../utilitaire/logger');
 
 module.exports = (req, res, next) => {
     try {
@@ -19,7 +20,10 @@ module.exports = (req, res, next) => {
         // Sinon refuser l'accès
         return res.status(403).json({ error: 'Accès interdit : réservé aux livreurs.' });
     } catch (error) {
-        console.error('Erreur dans le middleware livreuronly :', error);
+        logger.error('autorisation', 'verifier_role_livreur', 'Échec inattendu du contrôle d’accès réservé aux livreurs.', {
+            utilisateurId: req.auth?.userId,
+            role: req.auth?.role
+        }, error);
         return res.status(500).json({ error: 'Erreur serveur dans le middleware d\'autorisation.' });
     }
 };

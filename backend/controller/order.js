@@ -4,9 +4,10 @@ const mongoose = require('mongoose');
 const User = require('../models/user'); // Import du modèle User pour récupérer les noms
 const Expedition = require('../models/expedition'); // Import du modèle d'expédition pour suivre le workflow livraison
 const { genererCodeColisPro } = require('../utilitaire/generercodecolis'); // Importation de la fonction de génération d'ID de colis
-const { genererCodeOtp, chiffrerCodeOtp, dechiffrerCodeOtp, comparerCodeOtp, calculerProchaineTentativeOtp, obtenirExpirationOtp, OTP_VALIDITY_MS } = require('../utilitaire/otp'); // Importe les fonctions cryptographiques et règles du code de livraison.
+const { genererCodeOtp, chiffrerCodeOtp, dechiffrerCodeOtp, comparerCodeOtp, calculerProchaineTentativeOtp, obtenirExpirationOtp, OTP_VALIDITY_MS } = require('../utilitaire/otp'); // Importe les fonctions cryptographiques et règles des codes temporaires.
 const PDFDocument = require('pdfkit');// Importation de PDFKit pour la génération de factures PDF
 const { TAUX_USD_EN_CDF } = require('../utilitaire/tauxdechange'); // Taux de conversion d’un dollar en francs congolais
+const logger = require('../utilitaire/logger');
 const {
     createOrderSchema,
     annulerCommandeParVendeurParamsSchema,
@@ -17,9 +18,17 @@ const {
     downloadInvoiceQuerySchema,
     updateColisStatutParamsSchema,
     updateColisStatutBodySchema,
+    remiseRamassageParamsSchema,
+    confirmerRemiseRamassageBodySchema,
     updateStatutParamsSchema,
     updateStatutBodySchema
 } = require('../zodeschema/order');
+
+const CODE_RAMASSAGE_VALIDITY_MS = 10 * 60 * 1000; // Le code de ramassage affiché au vendeur expire après dix minutes.
+const CONFIRMATION_REMISE_VALIDITY_MS = 10 * 60 * 1000; // Le livreur doit confirmer peu après la validation du vendeur.
+const OTP_LIVRAISON_MAX_REGENERATIONS = 2; // Autorise deux renouvellements au maximum après le code créé à la prise en charge.
+
+const creerErreurCommandePublique = message => Object.assign(new Error(message), { exposableAuClient: true });
 
 const repondreErreurValidation = (res, error) => res.status(400).json({
     error: error.issues[0].message,
@@ -65,7 +74,7 @@ const repondreErreurValidation = (res, error) => res.status(400).json({
 // - "prise en charge"
 // - "prise-en-charge"
 // - "priseencharge"
-// - "attribuéeAlivreur"
+// - "attribuée a un livreur"
 // - "echec de livraison"
 //
 // Sans cette normalisation, on aurait des doublons, des erreurs de comparaison,
@@ -81,16 +90,16 @@ const normaliserStatutExpedition = (statut) => {
         return 'En cours';
     }
 
-    if (['expediee', 'expedie', 'expédiée', 'expediee'].includes(statutNettoye)) {
-        return 'expédiée';
+    if (['prêt pour ramassage'].includes(statutNettoye)) {
+        return 'Prêt pour ramassage';
     }
 
     if (['prise en charge', 'prise-en-charge', 'priseencharge'].includes(statutNettoye)) {
         return 'prise en charge';
     }
 
-    if (['attribuéealivreur', 'attribueealivreur', 'attribuee a livreur', 'attribuee alivreur', 'attribuee au livreur', 'attribuée au livreur', 'attribuée a livreur'].includes(statutNettoye)) {
-        return 'attribuéeAlivreur';
+    if (statutNettoye === 'attribuée a un livreur') {
+        return 'attribuée a un livreur';
     }
 
     if (['livrée', 'livree', 'livré', 'livre'].includes(statutNettoye)) {
@@ -101,8 +110,12 @@ const normaliserStatutExpedition = (statut) => {
         return 'echec de livraison';
     }
 
-    if (['annulee', 'annulée', 'annulee par acheteur', 'annulée par acheteur', 'annulee par l acheteur', 'annulée par l acheteur'].includes(statutNettoye)) {
+    if (['annulee par acheteur', 'annulée par acheteur', 'annulee par l acheteur', 'annulée par l acheteur'].includes(statutNettoye)) {
         return 'annulée par acheteur';
+    }
+
+    if (statutNettoye === 'annulée par le vendeur') {
+        return 'annulée par le vendeur';
     }
 
     return null;
@@ -140,8 +153,11 @@ const normaliserVarianteTaille = (valeur) => {
 // - s’il n’y a pas de variante précise fournie, on applique un fallback sur la première variante disponible
 const decrementerStockProduit = async (produit, quantite, tailleSelectionnee = null) => {
     if (!produit) {
-        throw new Error('Produit introuvable pour la mise à jour du stock.');
+        throw creerErreurCommandePublique('Produit introuvable pour la mise à jour du stock.');
     }
+    const nomProduit = typeof produit.nom === 'string' && produit.nom.trim()
+        ? produit.nom.trim()
+        : 'sans nom';
 
     // Cas A : le produit utilise des variantes de taille (Thing.variantes).
     if (Array.isArray(produit.variantes) && produit.variantes.length > 0) {
@@ -155,7 +171,7 @@ const decrementerStockProduit = async (produit, quantite, tailleSelectionnee = n
             );
 
             if (!varianteCible) {
-                throw new Error(`La taille ${tailleSelectionnee} n'est plus disponible pour ce produit.`);
+                throw creerErreurCommandePublique(`La taille ${tailleSelectionnee} n'est plus disponible pour le produit "${nomProduit}".`);
             }
         }
 
@@ -166,11 +182,11 @@ const decrementerStockProduit = async (produit, quantite, tailleSelectionnee = n
         }
 
         if (!varianteCible) {
-            throw new Error('Stock insuffisant pour la variante demandée.');
+            throw creerErreurCommandePublique(`Stock insuffisant pour la variante demandée du produit "${nomProduit}".`);
         }
 
         if (Number(varianteCible.stock || 0) < Number(quantite)) {
-            throw new Error(`Stock insuffisant pour la taille ${varianteCible.taille || 'sélectionnée'}.`);
+            throw creerErreurCommandePublique(`Stock insuffisant pour le produit "${nomProduit}" (taille ${varianteCible.taille || 'sélectionnée'}).`);
         }
 
         varianteCible.stock = Number(varianteCible.stock || 0) - Number(quantite);
@@ -180,7 +196,7 @@ const decrementerStockProduit = async (produit, quantite, tailleSelectionnee = n
 
     // Cas B : produit simple sans variantes. On utilise le stock global du produit.
     if (Number(produit.stock || 0) < Number(quantite)) {
-        throw new Error('Stock insuffisant pour ce produit.');
+        throw creerErreurCommandePublique(`Stock insuffisant pour le produit "${nomProduit}".`);
     }
 
     produit.stock = Number(produit.stock || 0) - Number(quantite);
@@ -224,11 +240,11 @@ const prioriteStatutGlobal = (statut) => {
     const statutNorm = normaliserStatutWorkflow(statut);
 
     if (!statutNorm) return 0;
-    if (['annulee', 'annulee par acheteur', 'annulee par l acheteur'].includes(statutNorm)) return 0;
+    if (['annulee par le vendeur', 'annulee par acheteur'].includes(statutNorm)) return 0;
     if (statutNorm === 'en attente') return 1;
     if (statutNorm === 'en cours') return 2;
-    if (statutNorm === 'expediee') return 3;
-    if (['attribuee alivreur', 'attribuee a livreur', 'attribuee au livreur', 'attribueealivreur'].includes(statutNorm)) return 4;
+    if (statutNorm === 'pret pour ramassage') return 3;
+    if (statutNorm === 'attribuee a un livreur') return 4;
     if (['prise en charge', 'prise encharge', 'priseencharge'].includes(statutNorm)) return 5;
     if (['livree', 'livreee', 'livre'].includes(statutNorm)) return 6;
     if (statutNorm === 'recue') return 7;
@@ -238,7 +254,7 @@ const prioriteStatutGlobal = (statut) => {
 };
 
 // Calcule le statut global d’un colis à partir des statuts de ses articles.
-// Cela permet d’afficher correctement les étapes : en attente → en cours → expédiée → attribuéeAlivreur → prise en charge → livrée.
+// Cela permet d’afficher correctement les étapes : en attente → en cours → Prêt pour ramassage → attribuée a un livreur → prise en charge → livrée.
 const calculerStatutGlobalDepuisArticles = (articles = []) => {
     if (!Array.isArray(articles) || articles.length === 0) {
         return 'en attente';// Si aucun article, on considère le colis comme "en attente" par défaut.
@@ -256,11 +272,11 @@ const calculerStatutGlobalDepuisArticles = (articles = []) => {
 
     const statutsAnnules = statuts.every(statut => {
         const statutNorm = normaliserStatutWorkflow(statut);
-        return ['annulee', 'annulee par acheteur', 'annulee par l acheteur'].includes(statutNorm);
+        return ['annulee par le vendeur', 'annulee par acheteur'].includes(statutNorm);
     });
 
     if (statutsAnnules) {
-        return 'annulée';
+        return 'annulée par le vendeur';
     }
 
     // On calcule la priorité maximale parmi les statuts des articles pour déterminer le statut global du colis.
@@ -278,9 +294,9 @@ const calculerStatutGlobalDepuisArticles = (articles = []) => {
         case 5:
             return 'prise en charge';
         case 4:
-            return 'attribuéeAlivreur';
+            return 'attribuée a un livreur';
         case 3:
-            return 'expédiée';
+            return 'Prêt pour ramassage';
         case 2:
             return 'En cours';
         case 1:
@@ -439,7 +455,13 @@ const synchroniserExpeditionDepuisColis = async ({ colisGroupId, statutCommande,
 
         return expedition;
     } catch (error) {
-        console.error('Erreur lors de la synchronisation de l\'expédition :', error);
+        logger.error(
+            'commandes',
+            'synchroniser_expedition',
+            "Échec de la synchronisation du document d'expédition avec la commande.",
+            { colisGroupId, statutCommande: statutExpedition },
+            error
+        );
         throw error;
     }
 };
@@ -533,19 +555,19 @@ const createOrder = async (req, res, next) => {
                 const produit = await Thing.findById(art.produitId);
 
                 if (!produit) {
-                    throw new Error(`Produit introuvable : ${art.produitId}`);
+                    throw creerErreurCommandePublique(`Produit introuvable : ${art.produitId}`);
                 }
 
                 // Le prix envoyé par le client n’est jamais utilisé : le serveur
                 // relit le prix et la devise enregistrés sur le produit.
                 const deviseProduit = (produit.devise || 'FC').toString().trim().toUpperCase();
                 if (!['FC', 'USD'].includes(deviseProduit)) {
-                    throw new Error(`Devise non prise en charge pour le produit ${produit._id}.`);
+                    throw creerErreurCommandePublique(`Devise non prise en charge pour le produit ${produit._id}.`);
                 }
 
                 const prixUnitaire = Number(produit.price ?? produit.prix ?? 0);
                 if (!Number.isFinite(prixUnitaire) || prixUnitaire < 0) {
-                    throw new Error(`Prix invalide pour le produit ${produit._id}.`);
+                    throw creerErreurCommandePublique(`Prix invalide pour le produit ${produit._id}.`);
                 }
 
                 // Tous les calculs de TVA et les totaux d’une commande sont en FC.
@@ -599,8 +621,25 @@ const createOrder = async (req, res, next) => {
                     }
                 }
 
-                return res.status(400).json({
-                    error: error.message || `Produit introuvable ou stock insuffisant pour ${art.produitId}.`
+                const erreurPublique = error?.exposableAuClient === true;
+                if (!erreurPublique) {
+                    logger.error(
+                        'commandes',
+                        'verifier_stock_commande',
+                        "Échec de la vérification ou de la réservation du stock d'un article.",
+                        {
+                            acheteurId: req.auth?.userId,
+                            produitId: art.produitId,
+                            quantiteDemandee: quantite,
+                            nombreGroupesVendeur: groupesParVendeur.size
+                        },
+                        error
+                    );
+                }
+                return res.status(erreurPublique ? 400 : 500).json({
+                    error: erreurPublique
+                        ? error.message
+                        : 'Impossible de vérifier les articles de la commande pour le moment.'
                 });
             }
         }
@@ -658,13 +697,21 @@ const createOrder = async (req, res, next) => {
         }
 
         return res.status(201).json({
-            message: 'Commande enregistrée avec succès.',
-            order: savedOrder,
-            colisGroupId: groupesColis.length === 1 ? groupesColis[0] : groupesColis
+            message: 'Commande enregistrée avec succès.'
         });
 
     } catch (error) {
-        console.error(error);
+        logger.error(
+            'commandes',
+            'creer_commande',
+            "Échec de l'enregistrement de la commande ou de la synchronisation de ses colis.",
+            {
+                acheteurId: req.auth?.userId,
+                nombreArticles: orderData.articles.length,
+                cleIdempotencePresente: Boolean(req.idempotencyKey)
+            },
+            error
+        );
         return res.status(500).json({ error: 'Erreur lors de la validation de la commande.' });
     }
 };
@@ -689,7 +736,7 @@ const getVendeurOrders = async (req, res) => {
         const orders = await Order.find({ 'vendorsOrders.vendeurId': userId })
             // La page vendeur utilise le nom, l'image et la description du
             // produit. Sans ce populate, produitInfo ne contient qu'un ObjectId.
-            .populate('vendorsOrders.items.produitId')
+            .populate('vendorsOrders.items.produitId', 'nom description image prix devise')
             .populate('acheteurId', 'nom email prenom')
             .sort({ createdAt: -1 });
 
@@ -702,9 +749,17 @@ const getVendeurOrders = async (req, res) => {
                 const idGroupe = sousCommande.colisGroupId || `SANS-COLIS-${parentOrder._id}`;
 
                 if (!colisRegroupes[idGroupe]) {
+                    const dateConfirmationVendeur = sousCommande.remiseRamassage?.vendeurConfirmeLe
+                        ? new Date(sousCommande.remiseRamassage.vendeurConfirmeLe)
+                        : null;
+                    const maintenant = Date.now();
                     colisRegroupes[idGroupe] = {
                         colisGroupId: idGroupe,
                         statutGlobal: '',
+                        statutVendeur: sousCommande.statutVendeur,
+                        vendeurAConfirmeRemise: Boolean(dateConfirmationVendeur
+                            && maintenant >= dateConfirmationVendeur.getTime()
+                            && maintenant - dateConfirmationVendeur.getTime() <= CONFIRMATION_REMISE_VALIDITY_MS),
                         dateCommande: parentOrder.createdAt,
                         acheteur: parentOrder.acheteurId,
                         articles: []
@@ -741,9 +796,313 @@ const getVendeurOrders = async (req, res) => {
         return res.status(200).json(Object.values(colisRegroupes));
 
     } catch (error) {
-        console.error(error);
+        logger.error(
+            'commandes',
+            'recuperer_colis_vendeur',
+            'Échec de la récupération et du regroupement des colis du vendeur.',
+            { vendeurId: userId },
+            error
+        );
         return res.status(400).json({ error: "Erreur lors de la récupération des colis vendeur." });
     }
+};
+
+const repondreErreurRemise = async (session, res, status, error) => {
+    if (session.inTransaction()) {
+        await session.abortTransaction();
+    }
+    return res.status(status).json({ error });
+};
+
+const validerParametresRemise = (req, res) => {
+    const validation = remiseRamassageParamsSchema.safeParse(req.params);
+    if (!validation.success) {
+        repondreErreurValidation(res, validation.error);
+        return null;
+    }
+    return validation.data;
+};
+
+// Le code est généré à la demande du vendeur assigné et ne lui est retourné qu'en clair pour être montré au livreur.
+const genererCodeRamassageParVendeur = async (req, res) => {
+    const params = validerParametresRemise(req, res);
+    if (!params) return;
+    if (req.auth?.role !== 'vendeur' || !mongoose.isObjectIdOrHexString(req.auth?.userId)) {
+        return res.status(403).json({ error: "Seul le vendeur connecté peut générer le code de remise." });
+    }
+
+    const session = await mongoose.startSession();
+    try {
+        session.startTransaction();
+        const parentOrder = await Order.findOne({ 'vendorsOrders.colisGroupId': params.colisGroupId }).session(session);
+        if (!parentOrder) {
+            return await repondreErreurRemise(session, res, 404, "Aucun colis correspondant trouvé.");
+        }
+
+        const sousCommande = (parentOrder.vendorsOrders || []).find(sub => sub.colisGroupId === params.colisGroupId);
+        if (!sousCommande) {
+            return await repondreErreurRemise(session, res, 404, "Sous-commande introuvable pour ce colis.");
+        }
+        if (sousCommande.vendeurId?.toString() !== req.auth.userId.toString()) {
+            return await repondreErreurRemise(session, res, 403, "Vous n'êtes pas le vendeur de ce colis.");
+        }
+        if (sousCommande.statutVendeur !== 'attribuée a un livreur' || !sousCommande.livreurAssignationId) {
+            return await repondreErreurRemise(session, res, 409, "Ce colis n'est pas en attente de remise à un livreur.");
+        }
+
+        const maintenant = new Date();
+        const remise = sousCommande.remiseRamassage || (sousCommande.remiseRamassage = {});
+        const dateConfirmationVendeur = remise.vendeurConfirmeLe ? new Date(remise.vendeurConfirmeLe) : null;
+        const confirmationEncoreValide = dateConfirmationVendeur
+            && remise.vendeurConfirmePar?.toString() === req.auth.userId.toString()
+            && maintenant.getTime() >= dateConfirmationVendeur.getTime()
+            && maintenant.getTime() - dateConfirmationVendeur.getTime() <= CONFIRMATION_REMISE_VALIDITY_MS;
+
+        const verrouilleJusqua = remise.verrouilleJusqua ? new Date(remise.verrouilleJusqua) : null;
+        if (verrouilleJusqua && verrouilleJusqua > maintenant) {
+            return await repondreErreurRemise(session, res, 429, "Trop de codes incorrects. Réessayez dans cinq minutes.");
+        }
+
+        const expirationCode = remise.codeExpireLe ? new Date(remise.codeExpireLe) : null;
+        const codeEncoreValide = remise.codeChiffre && expirationCode && expirationCode > maintenant && confirmationEncoreValide;
+        let codeRamassage;
+        if (codeEncoreValide) {
+            codeRamassage = dechiffrerCodeOtp(remise.codeChiffre);
+        } else {
+            codeRamassage = genererCodeOtp();
+            remise.codeChiffre = chiffrerCodeOtp(codeRamassage);
+            remise.codeExpireLe = new Date(maintenant.getTime() + CODE_RAMASSAGE_VALIDITY_MS);
+            remise.tentativesEchouees = 0;
+            remise.verrouilleJusqua = null;
+            remise.vendeurConfirmePar = null;
+            remise.vendeurConfirmeLe = null;
+            remise.livreurConfirmePar = null;
+            remise.livreurConfirmeLe = null;
+            remise.vendeurConfirmePar = req.auth.userId;
+            remise.vendeurConfirmeLe = maintenant;
+        }
+
+        await parentOrder.save({ session });
+        await session.commitTransaction();
+        return res.status(200).json({
+            codeRamassage,
+            expireLe: remise.codeExpireLe
+        });
+    } catch (error) {
+        if (session.inTransaction()) await session.abortTransaction();
+        logger.error(
+            'commandes',
+            'generer_code_remise_vendeur',
+            'Échec de la génération ou de la sauvegarde du code de remise vendeur.',
+            { colisGroupId: params.colisGroupId, vendeurId: req.auth?.userId },
+            error
+        );
+        return res.status(500).json({ error: "Impossible de générer le code de remise." });
+    } finally {
+        session.endSession();
+    }
+};
+
+// Le livreur doit saisir le code actif du vendeur ; une validation réussie consomme le code et fait évoluer le statut.
+const confirmerRemiseParLivreur = async (req, res) => {
+    const params = validerParametresRemise(req, res);
+    if (!params) return;
+    const bodyValidation = confirmerRemiseRamassageBodySchema.safeParse(req.body);
+    if (!bodyValidation.success) {
+        return repondreErreurValidation(res, bodyValidation.error);
+    }
+    if (req.auth?.role !== 'livreur' || !mongoose.isObjectIdOrHexString(req.auth?.userId)) {
+        return res.status(403).json({ error: "Seul le livreur connecté peut confirmer la réception." });
+    }
+
+    const session = await mongoose.startSession();
+    try {
+        session.startTransaction();
+        const parentOrder = await Order.findOne({ 'vendorsOrders.colisGroupId': params.colisGroupId }).session(session);
+        if (!parentOrder) {
+            return await repondreErreurRemise(session, res, 404, "Aucun colis correspondant trouvé.");
+        }
+
+        const sousCommande = (parentOrder.vendorsOrders || []).find(sub => sub.colisGroupId === params.colisGroupId);
+        if (!sousCommande) {
+            return await repondreErreurRemise(session, res, 404, "Sous-commande introuvable pour ce colis.");
+        }
+        if (sousCommande.statutVendeur !== 'attribuée a un livreur'
+            || sousCommande.livreurAssignationId?.toString() !== req.auth.userId.toString()) {
+            return await repondreErreurRemise(session, res, 409, "Ce colis n'est pas attribué à votre compte ou n'est plus en attente de remise.");
+        }
+
+        const maintenant = new Date();
+        const remise = sousCommande.remiseRamassage || (sousCommande.remiseRamassage = {});
+        const dateConfirmationVendeur = remise.vendeurConfirmeLe ? new Date(remise.vendeurConfirmeLe) : null;
+        const confirmationEncoreValide = dateConfirmationVendeur
+            && maintenant.getTime() >= dateConfirmationVendeur.getTime()
+            && maintenant.getTime() - dateConfirmationVendeur.getTime() <= CONFIRMATION_REMISE_VALIDITY_MS;
+        if (!confirmationEncoreValide
+            || remise.vendeurConfirmePar?.toString() !== sousCommande.vendeurId?.toString()) {
+            return await repondreErreurRemise(session, res, 409, "Le vendeur doit d'abord générer et vous communiquer le code de remise.");
+        }
+
+        const verrouilleJusqua = remise.verrouilleJusqua ? new Date(remise.verrouilleJusqua) : null;
+        if (verrouilleJusqua && verrouilleJusqua > maintenant) {
+            return await repondreErreurRemise(session, res, 429, "Trop de codes incorrects. Réessayez dans cinq minutes.");
+        }
+
+        const expirationCode = remise.codeExpireLe ? new Date(remise.codeExpireLe) : null;
+        if (!remise.codeChiffre || !expirationCode || expirationCode <= maintenant) {
+            return await repondreErreurRemise(session, res, 410, "Le code de remise a expiré. Demandez au vendeur d'en générer un nouveau.");
+        }
+
+        if (!comparerCodeOtp(bodyValidation.data.codeRamassage, remise.codeChiffre)) {
+            const tentative = calculerProchaineTentativeOtp(remise.tentativesEchouees, verrouilleJusqua, maintenant);
+            remise.tentativesEchouees = tentative.nombreEchecs;
+            remise.verrouilleJusqua = tentative.verrouilleJusqua;
+            await parentOrder.save({ session });
+            await session.commitTransaction();
+            return res.status(tentative.seuilAtteint ? 429 : 400).json({
+                error: tentative.seuilAtteint ? "Trop de codes incorrects. Réessayez dans cinq minutes." : "Code de remise incorrect."
+            });
+        }
+
+        // Le vendeur a attesté la remise en générant le code ; le livreur la termine en saisissant ce code.
+        remise.codeChiffre = null;
+        remise.codeExpireLe = null;
+        remise.tentativesEchouees = 0;
+        remise.verrouilleJusqua = null;
+        remise.livreurConfirmePar = req.auth.userId;
+        remise.livreurConfirmeLe = maintenant;
+        sousCommande.statutVendeur = 'prise en charge';
+        sousCommande.codeOtp = chiffrerCodeOtp(genererCodeOtp());
+        sousCommande.codeOtpExpiresAt = new Date(maintenant.getTime() + OTP_VALIDITY_MS);
+        sousCommande.codeOtpFailedAttempts = 0;
+        sousCommande.codeOtpLockedUntil = null;
+        sousCommande.codeOtpRegenerationCount = 0;
+
+        await parentOrder.save({ session });
+        await synchroniserExpeditionDepuisColis({
+            colisGroupId: params.colisGroupId,
+            statutCommande: 'prise en charge',
+            livreurId: req.auth.userId,
+            session
+        });
+        await session.commitTransaction();
+        return res.status(200).json({ message: "Prise en charge confirmée par le vendeur et le livreur." });
+    } catch (error) {
+        if (session.inTransaction()) await session.abortTransaction();
+        logger.error(
+            'commandes',
+            'confirmer_remise_livreur',
+            'Échec de la confirmation de remise du colis par le livreur.',
+            { colisGroupId: params.colisGroupId, livreurId: req.auth?.userId },
+            error
+        );
+        return res.status(500).json({ error: "Impossible de confirmer la réception du colis." });
+    } finally {
+        session.endSession();
+    }
+};
+
+// Renouvelle le code de livraison uniquement pour l'acheteur propriétaire,
+// après expiration, et sans jamais renouveler deux fois un code encore actif.
+const renouvelerCodeOtpLivraison = async (req, res) => {
+    const params = validerParametresRemise(req, res);
+    if (!params) return;
+
+    if (req.auth?.role !== 'acheteur' || !mongoose.isObjectIdOrHexString(req.auth?.userId)) {
+        return res.status(403).json({ error: "Seul l'acheteur de la commande peut renouveler ce code." });
+    }
+
+    let session;
+    try {
+        session = await mongoose.startSession();
+        session.startTransaction();
+
+        const parentOrder = await Order.findOne({
+            'vendorsOrders.colisGroupId': params.colisGroupId
+        }).session(session);
+
+        if (!parentOrder) {
+            return await repondreErreurOtpLivraison(session, res, 404, 'Colis introuvable.');
+        }
+
+        const sousCommande = (parentOrder.vendorsOrders || [])
+            .find(sub => sub.colisGroupId === params.colisGroupId);
+        if (!sousCommande) {
+            return await repondreErreurOtpLivraison(session, res, 404, 'Colis introuvable.');
+        }
+
+        if (parentOrder.acheteurId?.toString() !== req.auth.userId.toString()) {
+            return await repondreErreurOtpLivraison(session, res, 403, "Vous n'êtes pas autorisé à renouveler ce code.");
+        }
+
+        if (normaliserStatutWorkflow(sousCommande.statutVendeur) !== 'prise en charge') {
+            return await repondreErreurOtpLivraison(
+                session,
+                res,
+                409,
+                'Le code ne peut être renouvelé que pour un colis pris en charge et non livré.'
+            );
+        }
+
+        const maintenant = new Date();
+        const expirationCode = obtenirExpirationOtp(sousCommande);
+        const codeActif = Boolean(sousCommande.codeOtp && expirationCode && expirationCode > maintenant);
+
+        // Une répétition réseau après un renouvellement réussi ne crée pas un
+        // second code : le client peut recharger son historique pour le revoir.
+        if (codeActif) {
+            await session.commitTransaction();
+            return res.status(200).json({
+                message: 'Un code de livraison est déjà valide. Actualisez votre historique pour le consulter.'
+            });
+        }
+
+        const renouvellementsEffectues = Number(sousCommande.codeOtpRegenerationCount || 0);
+        if (renouvellementsEffectues >= OTP_LIVRAISON_MAX_REGENERATIONS) {
+            return await repondreErreurOtpLivraison(
+                session,
+                res,
+                429,
+                'La limite de renouvellements est atteinte. Contactez le service client.'
+            );
+        }
+
+        // Le même code sécurisé est généré et chiffré que lors de la prise en charge.
+        sousCommande.codeOtp = chiffrerCodeOtp(genererCodeOtp());
+        sousCommande.codeOtpExpiresAt = new Date(maintenant.getTime() + OTP_VALIDITY_MS);
+        sousCommande.codeOtpFailedAttempts = 0;
+        sousCommande.codeOtpLockedUntil = null;
+        sousCommande.codeOtpRegenerationCount = renouvellementsEffectues + 1;
+
+        await parentOrder.save({ session });
+        await session.commitTransaction();
+        return res.status(200).json({
+            message: 'Un nouveau code de livraison a été généré. Actualisez votre historique pour le consulter.'
+        });
+    } catch (error) {
+        if (session?.inTransaction()) {
+            await session.abortTransaction();
+        }
+        logger.error(
+            'commandes',
+            'renouveler_otp_livraison',
+            'Échec du renouvellement ou de la sauvegarde du code OTP de livraison.',
+            { colisGroupId: params.colisGroupId, acheteurId: req.auth?.userId },
+            error
+        );
+        return res.status(500).json({ error: 'Impossible de renouveler le code de livraison pour le moment.' });
+    } finally {
+        if (session) {
+            await session.endSession();
+        }
+    }
+};
+
+const repondreErreurOtpLivraison = async (session, res, status, error) => {
+    if (session.inTransaction()) {
+        await session.abortTransaction();
+    }
+    return res.status(status).json({ error });
 };
 
 
@@ -774,40 +1133,40 @@ const updateColisStatut = async (req, res, next) => {
 
     const { colisGroupId } = paramsValidation.data;
     const { statut: nouveauStatut, notesLivreur = '', codeOtp, otpLivraison } = bodyValidation.data;
+    const idUtilisateurConnecte = req.auth?.userId;
+    const roleUtilisateur = req.auth?.role;
+    const statutNorm = normaliserStatutWorkflow(nouveauStatut);
+    const estLivreur = roleUtilisateur === 'livreur' || roleUtilisateur === 'admin';
+    const idUtilisateurConnecteString = idUtilisateurConnecte?.toString();
+
+    if (statutNorm === 'en cours') {
+        if (roleUtilisateur !== 'vendeur') {
+            return res.status(403).json({ error: "🛑 Sécurité : Seul le vendeur du colis peut le passer au statut 'en cours'." });
+        }
+    }
+
+    if (statutNorm === 'pret pour ramassage') {
+        if (roleUtilisateur !== 'vendeur') {
+            return res.status(403).json({ error: "🛑 Sécurité : Seul le vendeur du colis peut le passer au statut 'Prêt pour ramassage'." });
+        }
+    }
+
+    if (statutNorm === 'prise en charge') {
+        return res.status(409).json({ error: "La prise en charge doit être confirmée par le vendeur et le livreur via le processus de remise." });
+    }
+
+    if (normaliserStatutWorkflow(nouveauStatut) === 'attribuee a un livreur') {
+        return res.status(409).json({ error: "L'attribution du colis est gérée par le processus de réservation des livreurs." });
+    }
+
+    if (statutNorm === 'echec de livraison') {
+        if (!estLivreur) {
+            return res.status(403).json({ error: "🛑 Sécurité : Seul un livreur peut passer un colis au statut 'échec de livraison'." });
+        }
+    }
+
     const session = await mongoose.startSession();
-
     try {
-        const idUtilisateurConnecte = req.auth.userId;
-        const roleUtilisateur = req.auth?.role;
-
-        const statutNorm = (nouveauStatut || '').toLowerCase().trim();
-        const estLivreur = roleUtilisateur === 'livreur' || roleUtilisateur === 'admin';
-        const idUtilisateurConnecteString = idUtilisateurConnecte?.toString();
-
-        if (statutNorm === 'en cours' || statutNorm === 'encours' || statutNorm === 'en-cours') {
-            if (roleUtilisateur !== 'vendeur') {
-                return res.status(403).json({ error: "🛑 Sécurité : Seul le vendeur du colis peut le passer au statut 'en cours'." });
-            }
-        }
-
-        if (statutNorm === 'expediee' || statutNorm === 'expédiée' || statutNorm === 'expedie') {
-            if (roleUtilisateur !== 'vendeur') {
-                return res.status(403).json({ error: "🛑 Sécurité : Seul le vendeur du colis peut le passer au statut 'expédiée'." });
-            }
-        }
-
-        if (statutNorm === 'prise en charge' || statutNorm === 'prise-en-charge' || statutNorm === 'priseencharge') {
-            if (!estLivreur) {
-                return res.status(403).json({ error: "🛑 Sécurité : Seul un livreur peut passer un colis au statut 'prise en charge'." });
-            }
-        }
-
-        if (statutNorm === 'echec de livraison' || statutNorm === 'échec de livraison' || statutNorm === 'echecdelivraison' || statutNorm === 'échecdelivraison') {
-            if (!estLivreur) {
-                return res.status(403).json({ error: "🛑 Sécurité : Seul un livreur peut passer un colis au statut 'échec de livraison'." });
-            }
-        }
-
         session.startTransaction();
 
         const parentOrder = await Order.findOne({ 'vendorsOrders.colisGroupId': colisGroupId }).session(session);
@@ -833,11 +1192,25 @@ const updateColisStatut = async (req, res, next) => {
             return res.status(403).json({ error: "Vous n'êtes pas autorisé à modifier ce colis." });
         }
 
+        if (roleUtilisateur === 'vendeur') {
+            const statutActuel = normaliserStatutWorkflow(sousCommande.statutVendeur);
+            const statutDemande = normaliserStatutWorkflow(nouveauStatut);
+            const progressionVendeurValide = statutDemande === 'en cours'
+                ? ['en attente', 'en cours'].includes(statutActuel)
+                : statutDemande === 'pret pour ramassage'
+                    ? ['en cours', 'pret pour ramassage'].includes(statutActuel)
+                    : true;
+            if (!progressionVendeurValide) {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(409).json({ error: "Cette transition n'est pas permise depuis le statut actuel du colis." });
+            }
+        }
+
         const expedition = await Expedition.findOne({ colisGroupId }).session(session);
-        const statutPriseEnCharge = statutNorm === 'prise en charge' || statutNorm === 'prise-en-charge' || statutNorm === 'priseencharge';
-        const estPassageALivree = ['livree', 'livreee', 'livre', 'livrée'].includes(statutNorm);
+        const estPassageALivree = ['livree', 'livreee', 'livre'].includes(statutNorm);
         const statutLivree = estPassageALivree;
-        const statutEchec = statutNorm === 'echec de livraison' || statutNorm === 'échec de livraison' || statutNorm === 'echecdelivraison' || statutNorm === 'échecdelivraison';
+        const statutEchec = statutNorm === 'echec de livraison';
         const codeOtpColis = sousCommande.codeOtp || null; // Conserve le code protégé associé à cette sous-commande.
         const maintenant = new Date(); // Fixe l’heure utilisée pour l’expiration et le verrouillage de cette requête.
         const expirationCodeOtp = obtenirExpirationOtp(sousCommande); // Lit uniquement l’expiration enregistrée avec le code courant.
@@ -848,22 +1221,16 @@ const updateColisStatut = async (req, res, next) => {
             return res.status(403).json({ error: "🛑 Sécurité : Seul un livreur peut passer un colis au statut 'livrée'." }); // Signale le rôle insuffisant sans examiner le code.
         } // Termine le contrôle du rôle avant toute comparaison OTP.
 
-        if (statutPriseEnCharge) {
-            const livreurDejaAffectue = expedition?.livreur?.toString();
-            const autreLivreurADejaAssigné = Boolean(livreurDejaAffectue && livreurDejaAffectue !== idUtilisateurConnecteString);
-            const ordreDejaReserveParUnAutreLivreur = Boolean(sousCommande.livreurAssignationId && sousCommande.livreurAssignationId.toString() !== idUtilisateurConnecteString);
-
-            if (autreLivreurADejaAssigné || ordreDejaReserveParUnAutreLivreur) {
-                await session.abortTransaction();
-                session.endSession();
-                return res.status(409).json({ error: "Ce colis a déjà été attribué à un autre livreur." });
-            }
-        }
-
         if (statutLivree || statutEchec) {
             const livreurDejaAffectue = expedition?.livreur?.toString();
             const estAssigneAuBonLivreur = Boolean(livreurDejaAffectue && livreurDejaAffectue === idUtilisateurConnecteString);
-            const ordreEstAssigneAuBonLivreur = !sousCommande.livreurAssignationId || sousCommande.livreurAssignationId.toString() === idUtilisateurConnecteString;
+            const ordreEstAssigneAuBonLivreur = sousCommande.livreurAssignationId?.toString() === idUtilisateurConnecteString;
+
+            if (sousCommande.statutVendeur !== 'prise en charge') {
+                await session.abortTransaction();
+                session.endSession();
+                return res.status(409).json({ error: "Le colis doit être confirmé comme pris en charge avant cette action." });
+            }
 
             if (!estAssigneAuBonLivreur || !ordreEstAssigneAuBonLivreur) {
                 await session.abortTransaction();
@@ -899,23 +1266,6 @@ const updateColisStatut = async (req, res, next) => {
         } // Termine la vérification du code lors d’une livraison.
 
         const updatePayload = { 'vendorsOrders.$[elem].statutVendeur': nouveauStatut };
-
-        if (statutPriseEnCharge) {
-            updatePayload['vendorsOrders.$[elem].livreurAssignationId'] = idUtilisateurConnecte;
-            const expirationOtpActive = obtenirExpirationOtp(sousCommande); // Utilise uniquement l’expiration stockée avec le code OTP.
-            if (!codeOtpColis || !expirationOtpActive || expirationOtpActive <= maintenant) { // Ne renouvelle le code qu’en l’absence de code actif.
-                const nouveauCodeOtp = genererCodeOtp(); // Génère un nouveau code avec le générateur cryptographique de Node.js.
-                updatePayload['vendorsOrders.$[elem].codeOtp'] = chiffrerCodeOtp(nouveauCodeOtp); // Stocke uniquement la forme chiffrée du nouveau code.
-                updatePayload['vendorsOrders.$[elem].codeOtpExpiresAt'] = new Date(maintenant.getTime() + OTP_VALIDITY_MS); // Fixe son expiration à sept jours.
-                updatePayload['vendorsOrders.$[elem].codeOtpFailedAttempts'] = 0; // Réinitialise le compteur à la création d’un nouveau code.
-                updatePayload['vendorsOrders.$[elem].codeOtpLockedUntil'] = null; // Supprime tout ancien verrouillage du code renouvelé.
-            } else { // Conserve un code encore valide pour empêcher un contournement du blocage par régénération.
-                updatePayload['vendorsOrders.$[elem].codeOtp'] = codeOtpColis; // Conserve le code déjà chiffré sans le renouveler.
-                updatePayload['vendorsOrders.$[elem].codeOtpExpiresAt'] = expirationOtpActive; // Conserve l’expiration enregistrée du code actif.
-                updatePayload['vendorsOrders.$[elem].codeOtpFailedAttempts'] = Number(sousCommande.codeOtpFailedAttempts || 0); // Préserve les tentatives déjà comptabilisées.
-                updatePayload['vendorsOrders.$[elem].codeOtpLockedUntil'] = sousCommande.codeOtpLockedUntil || null; // Préserve un verrouillage encore applicable.
-            } // Termine la préparation du code lors de la prise en charge.
-        }
 
         if (statutLivree) {
             updatePayload['vendorsOrders.$[elem].codeOtp'] = null;
@@ -956,8 +1306,19 @@ const updateColisStatut = async (req, res, next) => {
             await session.abortTransaction();
         }
         session.endSession();
-        console.error('Erreur lors de la mise à jour du statut du colis :', error);
-        res.status(400).json({ error: error.message });
+        logger.error(
+            'commandes',
+            'modifier_statut_colis',
+            "Échec de la mise à jour du statut du colis ou de sa synchronisation d'expédition.",
+            {
+                colisGroupId,
+                statutDemande: nouveauStatut,
+                utilisateurId: idUtilisateurConnecte,
+                roleUtilisateur
+            },
+            error
+        );
+        res.status(500).json({ error: 'Impossible de mettre à jour le statut du colis.' });
     }
 };
 
@@ -996,8 +1357,19 @@ const updateStatut = async (req, res, next) => {
         req.body = bodyValidation.data;
         return await updateColisStatut(req, res, next);
     } catch (error) {
-        console.error('Erreur lors de la mise à jour du statut de la commande :', error);
-        return res.status(400).json({ error: error.message });
+        logger.error(
+            'commandes',
+            'modifier_statut_commande',
+            "Échec du traitement de la demande de mise à jour du statut de commande.",
+            {
+                commandeId: paramsValidation.data.id,
+                colisGroupId: bodyValidation.data.colisGroupId,
+                utilisateurId: req.auth?.userId,
+                roleUtilisateur: req.auth?.role
+            },
+            error
+        );
+        return res.status(500).json({ error: 'Impossible de mettre à jour le statut de la commande.' });
     }
 };
 
@@ -1015,33 +1387,60 @@ const getAcheteurOrders = async (req, res) => {
     try {
         const orders = await Order.find({ acheteurId: userId })
             // Le frontend affiche les produits de chaque sous-commande vendeur.
-            .populate('vendorsOrders.items.produitId')
+            .populate('vendorsOrders.items.produitId', 'nom image prix devise')
             // Le nom de boutique est affiché dans l’en-tête de chaque colis vendeur.
             .populate({
                 path: 'vendorsOrders.vendeurId',
                 select: 'nom prenom boutique.nomBoutique'
             })
             // Conserver le populate du champ plat pour les anciennes commandes.
-            .populate('produitId')
+            .populate('produitId', 'nom image prix devise')
             .populate({
                 path: 'vendeurId',
                 select: 'nom prenom boutique.nomBoutique'
             })
-            .populate('acheteurId', 'nom prenom email')
             .sort({ createdAt: -1 });
+
+        const colisEnEchec = [...new Set(orders.flatMap(commande =>
+            (commande.vendorsOrders || [])
+                .filter(sousCommande => normaliserStatutWorkflow(sousCommande.statutVendeur) === 'echec de livraison')
+                .map(sousCommande => sousCommande.colisGroupId)
+                .filter(Boolean)
+        ))];
+        const notesLivreurParColis = new Map();
+        if (colisEnEchec.length > 0) {
+            const expeditionsEnEchec = await Expedition.find({ colisGroupId: { $in: colisEnEchec } })
+                .select('colisGroupId notesLivreur')
+                .lean();
+            expeditionsEnEchec.forEach(expedition => {
+                if (expedition.notesLivreur) {
+                    notesLivreurParColis.set(expedition.colisGroupId, expedition.notesLivreur);
+                }
+            });
+        }
 
         const maintenantOtp = new Date(); // Utilise une seule heure de référence pour toutes les commandes de la réponse.
         const commandesPourReponse = []; // Prépare une réponse contenant les OTP déchiffrés uniquement pour l’acheteur connecté.
         for (const commande of orders) { // Traite chaque commande appartenant à l’acheteur authentifié.
             const commandePourReponse = commande.toObject(); // Crée un objet de réponse indépendant du document Mongoose.
+            delete commandePourReponse.idempotencyKey;
+            delete commandePourReponse.acheteurId;
+            delete commandePourReponse.adresseLivraison;
+            delete commandePourReponse.__v;
             let commandeModifiee = false; // Suit les migrations ou expirations à enregistrer pour cette commande.
             const sousCommandes = commande.vendorsOrders || []; // Récupère les colis vendeur attachés à cette commande.
             for (let index = 0; index < sousCommandes.length; index += 1) { // Parcourt chaque colis sans exposer les données d’un autre acheteur.
                 const sousCommande = sousCommandes[index]; // Récupère le document Mongoose du colis.
                 const sousCommandePourReponse = commandePourReponse.vendorsOrders[index]; // Récupère son objet destiné au client.
+                if (normaliserStatutWorkflow(sousCommande.statutVendeur) === 'echec de livraison') {
+                    sousCommandePourReponse.notesLivreur = notesLivreurParColis.get(sousCommande.colisGroupId) || '';
+                }
+                delete sousCommandePourReponse.remiseRamassage; // Le code et les contrôles internes de remise ne sont pas destinés au client.
+                delete sousCommandePourReponse.livreurAssignationId;
                 delete sousCommandePourReponse.codeOtpExpiresAt; // N’expose pas la date interne d’expiration du code.
                 delete sousCommandePourReponse.codeOtpFailedAttempts; // N’expose pas le compteur interne d’échecs.
                 delete sousCommandePourReponse.codeOtpLockedUntil; // N’expose pas la durée interne de blocage.
+                delete sousCommandePourReponse.codeOtpRegenerationCount; // Ne révèle pas la limite interne de renouvellements.
                 if (!sousCommande.codeOtp) { // Ignore les colis sans code de livraison actif.
                     continue; // Passe au colis suivant sans modifier son contenu.
                 } // Termine le contrôle des OTP absents.
@@ -1065,8 +1464,14 @@ const getAcheteurOrders = async (req, res) => {
 
         return res.status(200).json(commandesPourReponse); // Renvoie les codes déchiffrés uniquement à leur acheteur.
     } catch (error) {
-        console.error('Erreur lors de la récupération des commandes acheteur :', error);
-        return res.status(400).json({ error: error.message });
+        logger.error(
+            'commandes',
+            'recuperer_commandes_acheteur',
+            "Échec de la récupération des commandes de l'acheteur ou de la préparation de leur réponse.",
+            { acheteurId: userId },
+            error
+        );
+        return res.status(500).json({ error: 'Impossible de récupérer les commandes.' });
     }
 };
 
@@ -1142,7 +1547,7 @@ const annulerCommandeParVendeur = async (req, res, next) => {
             if (!article && produitId) {
                 article = sousCommande.items.find(item =>
                     item.produitId?.toString() === produitId.toString()
-                    && !['annulée', 'annulée par acheteur'].includes(item.statut)
+                    && !['annulée par le vendeur', 'annulée par acheteur'].includes(item.statut)
                 );
             }
 
@@ -1165,7 +1570,7 @@ const annulerCommandeParVendeur = async (req, res, next) => {
                 .replace(/[-_]/g, ' ')
                 .replace(/\s+/g, ' ')
                 .trim();
-            const statutsAnnulables = ['en attente', 'en cours', 'expediee', 'expedie'];
+            const statutsAnnulables = ['en attente', 'en cours', 'pret pour ramassage'];
 
             if (!statutsAnnulables.includes(statutArticle)) {
                 return res.status(400).json({
@@ -1173,7 +1578,7 @@ const annulerCommandeParVendeur = async (req, res, next) => {
                 });
             }
 
-            article.statut = 'annulée';
+            article.statut = 'annulée par le vendeur';
             const produitAnnulation = await Thing.findById(article.produitId);
             if (produitAnnulation) {
                 await restaurerStockProduit(produitAnnulation, article.quantite || 1, article.taille || null);
@@ -1182,14 +1587,14 @@ const annulerCommandeParVendeur = async (req, res, next) => {
             // Les montants de la sous-commande et de la commande parent sont
             // recalculés à partir des articles qui ne sont pas annulés.
             const articlesActifsSousCommande = sousCommande.items.filter(item =>
-                !['annulée', 'annulée par acheteur'].includes(item.statut)
+                !['annulée par le vendeur', 'annulée par acheteur'].includes(item.statut)
             );
             sousCommande.subTotalHT = articlesActifsSousCommande.reduce((total, item) => total + (Number(item.totalHT) || 0), 0);
             sousCommande.subTotalTVA = articlesActifsSousCommande.reduce((total, item) => total + (Number(item.montantTVA) || 0), 0);
             sousCommande.subTotalTTC = articlesActifsSousCommande.reduce((total, item) => total + (Number(item.totalTTC) || 0), 0);
 
             if (articlesActifsSousCommande.length === 0) {
-                sousCommande.statutVendeur = 'annulée';
+                sousCommande.statutVendeur = 'annulée par le vendeur';
                 sousCommande.codeOtp = null;
                 sousCommande.codeOtpExpiresAt = null; // Efface l’expiration du code annulé.
                 sousCommande.codeOtpFailedAttempts = 0; // Efface les tentatives du code annulé.
@@ -1198,7 +1603,7 @@ const annulerCommandeParVendeur = async (req, res, next) => {
 
             const articlesActifsCommande = commande.vendorsOrders.flatMap(sousCommandeVendeur =>
                 (sousCommandeVendeur.items || []).filter(item =>
-                    !['annulée', 'annulée par acheteur'].includes(item.statut)
+                    !['annulée par le vendeur', 'annulée par acheteur'].includes(item.statut)
                 )
             );
             commande.totalHTGlobal = articlesActifsCommande.reduce((total, item) => total + (Number(item.totalHT) || 0), 0);
@@ -1209,7 +1614,7 @@ const annulerCommandeParVendeur = async (req, res, next) => {
 
             if (colisGroupId) {
                 const statutExpeditionFinal = articlesActifsSousCommande.length === 0
-                    ? 'annulée'
+                    ? 'annulée par le vendeur'
                     : (sousCommande.statutVendeur || 'en attente');
 
                 await Expedition.updateOne(
@@ -1232,7 +1637,18 @@ const annulerCommandeParVendeur = async (req, res, next) => {
         return res.status(400).json({ error: 'Cette commande ne contient pas de sous-commandes vendeur annulables.' });
 
     } catch (error) {
-        console.error("Erreur lors de l'annulation :", error);
+        logger.error(
+            'commandes',
+            'annuler_commande_vendeur',
+            "Échec de l'annulation de l'article par le vendeur ou de la restitution du stock.",
+            {
+                commandeId: id,
+                colisGroupId,
+                articleId: itemId,
+                vendeurId: req.auth?.userId
+            },
+            error
+        );
         res.status(500).json({ error: "Erreur serveur lors de l'annulation." });
     }
 };
@@ -1297,7 +1713,7 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
             if (!article && produitId) {
                 article = sousCommande.items.find(item =>
                     item.produitId?.toString() === produitId
-                    && !['annulée', 'annulée par acheteur'].includes(item.statut)
+                    && !['annulée par le vendeur', 'annulée par acheteur'].includes(item.statut)
                 );
             }
 
@@ -1316,7 +1732,7 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
             }
 
             const articlesActifs = sousCommande.items.filter(item =>
-                !['annulée', 'annulée par acheteur'].includes(item.statut)
+                !['annulée par le vendeur', 'annulée par acheteur'].includes(item.statut)
             );
 
             // Recalculer les totaux pour que la facture ne facture pas l’article annulé.
@@ -1335,7 +1751,7 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
             // Les totaux de la commande parent correspondent à la somme des articles
             // encore actifs de tous les vendeurs.
             const tousLesArticlesActifs = (commande.vendorsOrders || []).flatMap(sous =>
-                (sous.items || []).filter(item => !['annulée', 'annulée par acheteur'].includes(item.statut))
+                (sous.items || []).filter(item => !['annulée par le vendeur', 'annulée par acheteur'].includes(item.statut))
             );
             commande.totalHTGlobal = tousLesArticlesActifs.reduce((total, item) => total + (Number(item.totalHT) || 0), 0);
             commande.totalTVAGlobal = tousLesArticlesActifs.reduce((total, item) => total + (Number(item.montantTVA) || 0), 0);
@@ -1369,7 +1785,18 @@ const annulerCommandeParAcheteur = async (req, res, next) => {
         return res.status(400).json({ error: 'Cette commande ne contient pas de sous-commandes vendeur annulables.' });
 
     } catch (error) {
-        console.error(error);
+        logger.error(
+            'commandes',
+            'annuler_commande_acheteur',
+            "Échec de l'annulation de l'article par l'acheteur ou de la restitution du stock.",
+            {
+                commandeId: id,
+                colisGroupId,
+                articleId: itemId,
+                acheteurId: req.auth?.userId
+            },
+            error
+        );
         res.status(500).json({ error: "Erreur serveur lors de l'annulation." });
     }
 };
@@ -1409,7 +1836,7 @@ const downloadInvoice = async (req, res) => {
         // et le vendeur obtiennent donc le PDF du même colis, jamais le panier complet.
         const parentOrder = await Order.findOne({ 'vendorsOrders.colisGroupId': colisGroupId })
             .populate('acheteurId', 'nom prenom email')
-            .populate('vendorsOrders.items.produitId');
+            .populate('vendorsOrders.items.produitId', 'nom');
 
         if (!parentOrder) {
             return res.status(404).json({ error: 'Facture introuvable.' });
@@ -1515,7 +1942,7 @@ const downloadInvoice = async (req, res) => {
             doc.fillColor('#2d3748').fontSize(9, { bold: false });
             vendeurEnCours.articles.forEach((item) => {
                 const articlesFacturables = (item.items || []).filter(article =>
-                    !['annulée', 'annulée par acheteur'].includes(article.statut)
+                    !['annulée par le vendeur', 'annulée par acheteur'].includes(article.statut)
                 );
 
                 articlesFacturables.forEach(article => {
@@ -1568,7 +1995,17 @@ const downloadInvoice = async (req, res) => {
         doc.end();
 
     } catch (error) {
-        console.error('Erreur génération PDF multi-vendeurs', error);
+        logger.error(
+            'commandes',
+            'generer_facture_pdf',
+            "Échec de la préparation ou de l'envoi de la facture PDF.",
+            {
+                colisGroupId,
+                roleDemande,
+                utilisateurId: req.auth?.userId
+            },
+            error
+        );
         if (!res.headersSent) {
             res.status(500).json({ error: 'Erreur lors de la génération de la facture.' });
         }
@@ -1591,6 +2028,9 @@ const downloadInvoice = async (req, res) => {
 module.exports = {
     createOrder,
     getVendeurOrders,
+    genererCodeRamassageParVendeur,
+    confirmerRemiseParLivreur,
+    renouvelerCodeOtpLivraison,
     updateColisStatut, // 🌟 Nouveau pour la mise à jour par carton entier
     updateStatut,
     getAcheteurOrders,

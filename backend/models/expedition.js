@@ -81,18 +81,18 @@ const expeditionSchema = new mongoose.Schema({
     // Statut logistique du colis pour le livreur.
     // Il doit refléter exactement le workflow réel du colis, comme dans Order.vendorsOrders[].statutVendeur.
     // Cela permet d’avoir une vue cohérente sur l’état du colis à chaque étape :
-    // en attente -> En cours -> expédiée -> attribuéeAlivreur -> prise en charge -> livrée
+    // en attente -> En cours -> Prêt pour ramassage -> attribuée a un livreur -> prise en charge -> livrée
     statut: {
         type: String,
         enum: [
             'en attente',
             'En cours',
-            'expédiée',
-            'attribuéeAlivreur',
+            'Prêt pour ramassage',
+            'attribuée a un livreur',
             'prise en charge',
             'livrée',
             'echec de livraison',
-            'annulée',
+            'annulée par le vendeur',
             'annulée par acheteur'
         ],
         default: 'en attente'

@@ -17,6 +17,7 @@ const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/auth');
 const vendeurOnly = require('../middleware/vendeuronly');
+const livreurOnly = require('../middleware/livreuronly');
 const idempotency = require('../middleware/indempotancy');
 const orderCtrl = require('../controller/order');
 
@@ -67,9 +68,17 @@ router.get('/acheteur', auth, orderCtrl.getAcheteurOrders);
 //   - le backend détermine alors la sous-commande concernée
 //
 // Exemple :
-//   - vendeur : mettre le colis en cours / expédié
-//   - livreur : prendre en charge / livrer / échec livraison
+//   - vendeur : mettre le colis en cours / prêt pour ramassage
+//   - livreur : livrer / signaler un échec
+//   - la prise en charge passe par les routes de remise ci-dessous
 router.put('/colis/:colisGroupId/statut', auth, orderCtrl.updateColisStatut);
+
+// Le vendeur génère le code après la remise physique ; le livreur le saisit
+// pour confirmer la réception et faire avancer le statut du colis.
+router.post('/colis/:colisGroupId/remise/code', auth, vendeurOnly, orderCtrl.genererCodeRamassageParVendeur);
+router.post('/colis/:colisGroupId/remise/confirmer-livreur', auth, livreurOnly, orderCtrl.confirmerRemiseParLivreur);
+// Seul l’acheteur propriétaire peut renouveler le code de livraison expiré de son colis.
+router.post('/colis/:colisGroupId/otp-livraison/regenerer', auth, orderCtrl.renouvelerCodeOtpLivraison);
 
 // -------------------------------------------------------------
 // 5. ROUTES PARAMÉTRÉES : COMMANDES PAR ID
@@ -89,7 +98,7 @@ router.put('/:id/statut', auth, orderCtrl.updateStatut);
 // PUT /orders/:id/annuler
 // Description :
 //   - le vendeur annule une commande
-//   - cela remplace le statut par "annulée" si la commande n’est pas déjà dans un flux de livraison
+//   - cela remplace le statut par "annulée par le vendeur" si la commande n’est pas déjà dans un flux de livraison
 router.put('/:id/annuler', auth, orderCtrl.annulerCommandeParVendeur);
 
 // PUT /orders/:id/annuler-acheteur

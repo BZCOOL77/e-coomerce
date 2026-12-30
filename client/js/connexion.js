@@ -22,17 +22,17 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
             localStorage.setItem('token', data.token);
             localStorage.setItem('role', data.role); // C'est ça qui permet de s'en souvenir au prochain refresh
 
-            alert("Connexion réussie ! Ravie de vous revoir.");
+            await afficherModale("Connexion réussie ! Ravie de vous revoir.", { type: 'success', title: 'Bienvenue' });
             
             // Redirection vers l'accueil ou le catalogue
             window.location.href = 'client.html'; 
         } else {
             // Affiche l'erreur du backend (ex: "Mot de passe incorrect")
-            alert(data.error || "Erreur lors de la connexion");
+            await afficherModale(data.error || "Erreur lors de la connexion", { type: 'error', title: 'Connexion impossible' });
         }
 
     } catch (error) {
         console.error("Erreur réseau :", error);
-        alert("Le serveur ne répond pas. Vérifie ton terminal !");
+        await afficherModale("Le serveur ne répond pas. Vérifie ton terminal !", { type: 'error', title: 'Connexion au serveur impossible' });
     }
 });

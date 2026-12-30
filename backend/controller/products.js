@@ -1,4 +1,6 @@
 const Thing = require('../models/Thing');// Importer le modèle de données pour les produits
+const logger = require('../utilitaire/logger');
+const { PROJECTION_VENDEUR_PUBLIC, serialiserVendeurPublic } = require('../utilitaire/vendeurpublic');
 const {
   createProductSchema,
   updateProductSchema,
@@ -29,9 +31,12 @@ exports.createProduct = (req, res) => {
     });
     thing.save()
         .then(() => res.status(201).json({ message: 'Objet enregistré !' }))
-        .catch(error =>// On log l'erreur et on envoie UNE SEULE réponse d'erreur
-            console.error("ERREUR MONGOOSE :", error) || res.status(400).json({ error: error.message || error })
-        );
+        .catch(error => {
+            logger.error('produits', 'creer_produit', 'Échec de la sauvegarde du nouveau produit.', {
+                vendeurId: req.auth?.userId
+            }, error);
+            return res.status(500).json({ error: 'Impossible d’enregistrer le produit.' });
+        });
 };
 
 // Middleware pour envoyer une seule marchandise au frontend et aussi
@@ -50,7 +55,7 @@ exports.getOneProduct = async (req, res,) => {
         const { id } = validation.data;
 
         // 2. Recherche du produit + sélection précise des infos vendeur
-        const thing = await Thing.findById(id).populate('vendeurId', 'nom prenom boutique');
+        const thing = await Thing.findById(id).populate('vendeurId', PROJECTION_VENDEUR_PUBLIC);
 
         // 3. Vérification si le produit existe
         if (!thing) {
@@ -58,10 +63,17 @@ exports.getOneProduct = async (req, res,) => {
         }
 
         // 4. Succès
-        return res.status(200).json(thing);
+        const produit = thing.toObject();
+        if (produit.vendeurId) {
+            produit.vendeurId = serialiserVendeurPublic(produit.vendeurId);
+        }
+        return res.status(200).json(produit);
 
     } catch (error) {
-        return res.status(500).json({ error: error.message || 'Erreur serveur lors de la récupération du produit.' });
+        logger.error('produits', 'recuperer_produit', 'Échec de la récupération du produit demandé.', {
+            produitId: req.params?.id
+        }, error);
+        return res.status(500).json({ error: 'Erreur serveur lors de la récupération du produit.' });
     }
 };
 
@@ -97,7 +109,13 @@ exports.getAllProducts = (req, res) => {
     // Exécuter la recherche avec les filtres validés.
     Thing.find(conditionDeRecherche)
         .then((things) => res.status(200).json(things))
-        .catch((error) => res.status(400).json({ error }));
+        .catch((error) => {
+            logger.error('produits', 'recuperer_catalogue', 'Échec de la récupération du catalogue produit.', {
+                vendeurId,
+                categorie
+            }, error);
+            return res.status(500).json({ error: 'Impossible de récupérer les produits.' });
+        });
 };
 
 // Middleware pour modifier une marchandise
@@ -139,8 +157,11 @@ exports.updateProduct = async (req, res, next) => {
 
     return res.status(200).json({ message: 'Objet mis à jour !' });
   } catch (error) {
-    // Signaler explicitement une erreur survenue pendant la mise à jour.
-    return res.status(400).json({ error: error.message || error });
+    logger.error('produits', 'modifier_produit', 'Échec de la mise à jour du produit.', {
+      produitId: paramsValidation.data.id,
+      vendeurId: req.auth?.userId
+    }, error);
+    return res.status(500).json({ error: 'Impossible de mettre à jour le produit.' });
   }
 };
 
@@ -171,8 +192,11 @@ exports.deleteProduct = async (req, res, next) => {
 
     return res.status(200).json({ message: 'Objet supprimé ! 🗑️' });
   } catch (error) {
-    // Signaler explicitement une erreur survenue pendant la suppression.
-    return res.status(400).json({ error: error.message || error });
+    logger.error('produits', 'supprimer_produit', 'Échec de la suppression du produit.', {
+      produitId: validation.data.id,
+      vendeurId: req.auth?.userId
+    }, error);
+    return res.status(500).json({ error: 'Impossible de supprimer le produit.' });
   }
 };
 
@@ -198,7 +222,10 @@ exports.searchProducts = async (req, res) => {
         });
         res.json(produits);
     } catch (err) {
-        res.status(500).json({ message: err.message });
+        logger.error('produits', 'rechercher_produits', 'Échec de la recherche dans le catalogue produit.', {
+            termeRecherchePresent: Boolean(validation.data.q)
+        }, err);
+        res.status(500).json({ error: 'Impossible de rechercher les produits pour le moment.' });
     }
 };
 
@@ -208,7 +235,12 @@ exports.getMyProducts = (req, res, next) => {
     // On ne cherche que les produits correspondants à l'ID du token
     Thing.find({ vendeurId: req.auth.userId }) 
         .then(products => res.status(200).json(products))
-        .catch(error => res.status(400).json({ error }));
+        .catch(error => {
+            logger.error('produits', 'recuperer_produits_vendeur', 'Échec de la récupération des produits du vendeur.', {
+                vendeurId: req.auth?.userId
+            }, error);
+            return res.status(500).json({ error: 'Impossible de récupérer les produits du vendeur.' });
+        });
 };
 
 

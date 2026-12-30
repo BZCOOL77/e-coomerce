@@ -5,8 +5,10 @@
     <meta charset="UTF-8">
     <title>Nos Vendeurs | NSOKO</title>
     <script src="../js/url.js"></script>
+    <script src="../js/notifications.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="../css/parvendeur.css">
+    <link rel="stylesheet" href="../css/notifications.css">
 
    
 <link rel="icon" type="image/svg+xml" href="../icon/nsoko-favicon.svg">
@@ -120,14 +122,6 @@
             sellerIcon.setAttribute('aria-hidden', 'true');
             seller.append(sellerIcon, document.createTextNode(String(nomVendeur)));
             content.appendChild(seller);
-
-            const email = document.createElement('p');
-            email.className = 'vendeur-card__email';
-            const emailIcon = document.createElement('i');
-            emailIcon.className = 'fa-solid fa-envelope';
-            emailIcon.setAttribute('aria-hidden', 'true');
-            email.append(emailIcon, document.createTextNode(String(vendeur.email || '')));
-            content.appendChild(email);
 
             const visit = document.createElement('a');
             visit.href = `page-du-vendeur.html?vendeurId=${encodeURIComponent(String(vendeur._id || ''))}`;

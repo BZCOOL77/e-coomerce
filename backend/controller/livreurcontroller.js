@@ -1,16 +1,17 @@
 const Order = require('../models/Order');
 const User = require('../models/user');
 const Expedition = require('../models/expedition'); // Importe les expéditions pour récupérer le motif d'échec du colis.
+const logger = require('../utilitaire/logger');
 
 // =========================================================================
-// Récupère toutes les commandes dont le statut est "expédiée"
+// Récupère toutes les commandes dont le statut est "Prêt pour ramassage"
 // Cette fonction est prévue pour l'interface livreur.
-// Elle charge les commandes expédiées de la commune du livreur,
+// Elle charge les colis prêts au ramassage dans la commune du livreur,
 // limite à 10 colis maximum et renvoie des objets JavaScript purs.
 // À chaque appel, le livreur peut donc recevoir une nouvelle tournée
 // de jusqu'à 10 colis correspondant à sa zone de livraison.
 // =========================================================================
-const getExpedieesOrders = async (req, res, next) => {
+const getColisPretsPourRamassage = async (req, res, next) => {
     try {
         const userId = req.auth && req.auth.userId;
         if (!userId) {
@@ -66,7 +67,7 @@ const getExpedieesOrders = async (req, res, next) => {
             vendorsOrders: {
                 $elemMatch: {
                     livreurAssignationId: userId,
-                    statutVendeur: { $in: ['attribuéeAlivreur', 'prise en charge'] }
+                    statutVendeur: { $in: ['attribuée a un livreur', 'prise en charge'] }
                 }
             }
         }).sort({ createdAt: 1 }).lean();
@@ -74,19 +75,19 @@ const getExpedieesOrders = async (req, res, next) => {
         for (const commande of commandesDejaAttribuees) {
             const sousCommandes = (commande.vendorsOrders || []).filter(sousCommande =>
                 sousCommande.livreurAssignationId?.toString() === userId.toString()
-                && ['attribuéeAlivreur', 'prise en charge'].includes(sousCommande.statutVendeur)
+                && ['attribuée a un livreur', 'prise en charge'].includes(sousCommande.statutVendeur)
             );
             sousCommandes.forEach(sousCommande => ajouterGroupe(commande, sousCommande));
         }
 
-        // 2) Si la tournée n'est pas pleine, on sélectionne les colis expédiés
+        // 2) Si la tournée n'est pas pleine, on sélectionne les colis prêts au ramassage
         // de la commune du livreur qui n'ont encore aucun livreur assigné.
         if (groupesSelectionnes.size < maxColisLivraison) {
             const commandesDisponiblesModernes = await Order.find({
                 'adresseLivraison.commune': { $in: communesRegex },
                 vendorsOrders: {
                     $elemMatch: {
-                        statutVendeur: 'expédiée',
+                        statutVendeur: 'Prêt pour ramassage',
                         livreurAssignationId: null
                     }
                 }
@@ -94,7 +95,7 @@ const getExpedieesOrders = async (req, res, next) => {
 
             for (const commande of commandesDisponiblesModernes) {
                 const sousCommandes = (commande.vendorsOrders || []).filter(sousCommande =>
-                    sousCommande.statutVendeur === 'expédiée'
+                    sousCommande.statutVendeur === 'Prêt pour ramassage'
                     && !sousCommande.livreurAssignationId
                 );
                 sousCommandes.forEach(sousCommande => ajouterGroupe(commande, sousCommande));
@@ -112,7 +113,7 @@ const getExpedieesOrders = async (req, res, next) => {
                     vendorsOrders: {
                         $elemMatch: {
                             colisGroupId: groupe.colisGroupId,
-                            statutVendeur: 'expédiée',
+                            statutVendeur: 'Prêt pour ramassage',
                             livreurAssignationId: null
                         }
                     }
@@ -120,13 +121,13 @@ const getExpedieesOrders = async (req, res, next) => {
                 {
                     $set: {
                         'vendorsOrders.$[sousCommande].livreurAssignationId': userId,
-                        'vendorsOrders.$[sousCommande].statutVendeur': 'attribuéeAlivreur'
+                        'vendorsOrders.$[sousCommande].statutVendeur': 'attribuée a un livreur'
                     }
                 },
                 {
                     arrayFilters: [{
                         'sousCommande.colisGroupId': groupe.colisGroupId,
-                        'sousCommande.statutVendeur': 'expédiée',
+                        'sousCommande.statutVendeur': 'Prêt pour ramassage',
                         'sousCommande.livreurAssignationId': null
                     }],
                     returnDocument: 'after'
@@ -136,7 +137,7 @@ const getExpedieesOrders = async (req, res, next) => {
             if (sousCommandeReservee) {
                 await Expedition.findOneAndUpdate(
                     { colisGroupId: groupe.colisGroupId, livreur: null },
-                    { $set: { livreur: userId, statut: 'attribuéeAlivreur' } },
+                    { $set: { livreur: userId, statut: 'attribuée a un livreur' } },
                     { returnDocument: 'after' }
                 );
                 groupesReserves.push(groupe);
@@ -150,7 +151,7 @@ const getExpedieesOrders = async (req, res, next) => {
                         $elemMatch: {
                             colisGroupId: groupe.colisGroupId,
                             livreurAssignationId: userId,
-                            statutVendeur: { $in: ['attribuéeAlivreur', 'prise en charge'] }
+                            statutVendeur: { $in: ['attribuée a un livreur', 'prise en charge'] }
                         }
                     }
                 });
@@ -168,8 +169,11 @@ const getExpedieesOrders = async (req, res, next) => {
                 _id: { $in: groupesReserves.map(groupe => groupe.orderId) }
             })
                 .populate('vendorsOrders.items.produitId')
-                .populate('vendorsOrders.vendeurId', 'nom prenom email boutique')
-                .populate('acheteurId', 'nom prenom email')
+                .populate(
+                    'vendorsOrders.vendeurId',
+                    'nom prenom boutique.nomBoutique boutique.communeBoutique boutique.quartierBoutique boutique.avenueBoutique boutique.numeroadresseBoutique boutique.telephoneBoutique boutique.longitudeBoutique boutique.latitudeBoutique'
+                )
+                .populate('acheteurId', 'nom prenom')
                 .lean();
 
             const groupesParId = new Map(groupesReserves.map(groupe => [groupe.colisGroupId, groupe]));
@@ -244,8 +248,10 @@ const getExpedieesOrders = async (req, res, next) => {
             status: 'empty'
         });
     } catch (error) {
-        console.error('Erreur lors de la récupération des commandes expédiées :', error);
-        return res.status(500).json({ error: 'Erreur serveur lors de la récupération des commandes expédiées.' });
+        logger.error('livraison', 'recuperer_colis_prets', 'Échec du chargement des colis prêts au ramassage pour le livreur.', {
+            livreurId: req.auth?.userId
+        }, error);
+        return res.status(500).json({ error: 'Erreur serveur lors de la récupération des colis prêts au ramassage.' });
     }
 };
 
@@ -263,7 +269,7 @@ const getLivreurHistory = async (req, res, next) => {
             return res.status(401).json({ error: 'Utilisateur non authentifié.' });
         }
 
-        const statutsHistorique = ['livrée', 'echec de livraison', 'échec de livraison', 'annulée'];
+        const statutsHistorique = ['livrée', 'echec de livraison', 'échec de livraison', 'annulée par le vendeur'];
 
         // -----------------------------------------------------------------
         // 1. Commandes modernes : une ligne par article et par colis vendeur
@@ -277,7 +283,7 @@ const getLivreurHistory = async (req, res, next) => {
             }
         })
             .populate('vendorsOrders.items.produitId', 'nom prix image')
-            .populate('acheteurId', 'nom prenom email')
+            .populate('acheteurId', 'nom prenom')
             .sort({ updatedAt: -1 })
             .limit(50)
             .lean();
@@ -353,6 +359,6 @@ const getLivreurHistory = async (req, res, next) => {
 
 
 module.exports = {
-    getExpedieesOrders,
+    getColisPretsPourRamassage,
     getLivreurHistory
 };
