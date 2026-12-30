@@ -35,6 +35,10 @@ const thingSchema = mongoose.Schema({
               'vêtements pour femmes', 'vêtements pour hommes', 'pièces de rechange', 'épicerie', 'complement alimentaire', 'fournitures scolaires', 'bureau'] 
     },
 
+    // Archive une fiche sans supprimer les références des commandes, favoris et avis.
+    estArchive: { type: Boolean, default: false, index: true },
+    archiveLe: { type: Date, default: null },
+
     // 📊 CHAMPS COMPTEURS (Optimisation) pour avis 
     totalRatingSum: { type: Number, default: 0 }, // somme_notes (ex: 85)
     numReviews: { type: Number, default: 0 },     // nombre_avis (ex: 20)

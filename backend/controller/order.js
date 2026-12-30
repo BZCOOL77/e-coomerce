@@ -189,9 +189,13 @@ const decrementerStockProduit = async (produit, quantite, tailleSelectionnee = n
             throw creerErreurCommandePublique(`Stock insuffisant pour le produit "${nomProduit}" (taille ${varianteCible.taille || 'sélectionnée'}).`);
         }
 
+        // Garde la variante choisie avant de réduire son stock pour l'instantané de commande.
+        const varianteSnapshot = typeof varianteCible.toObject === 'function'
+            ? varianteCible.toObject()
+            : { ...varianteCible };
         varianteCible.stock = Number(varianteCible.stock || 0) - Number(quantite);
         await produit.save();
-        return;
+        return varianteSnapshot;
     }
 
     // Cas B : produit simple sans variantes. On utilise le stock global du produit.
@@ -557,6 +561,9 @@ const createOrder = async (req, res, next) => {
                 if (!produit) {
                     throw creerErreurCommandePublique(`Produit introuvable : ${art.produitId}`);
                 }
+                if (produit.estArchive === true) {
+                    throw creerErreurCommandePublique(`Le produit "${produit.nom}" n'est plus disponible à la vente.`);
+                }
 
                 // Le prix envoyé par le client n’est jamais utilisé : le serveur
                 // relit le prix et la devise enregistrés sur le produit.
@@ -582,15 +589,19 @@ const createOrder = async (req, res, next) => {
                 const montantTVA = Number((totalTTC - totalHT).toFixed(2));
                 const prixUnitaireHT = Number((prixUnitaireTTCFC / (1 + tauxTVA)).toFixed(2));
 
-                await decrementerStockProduit(produit, quantite, tailleSelectionnee);
+                // Copie toutes les données du produit avant toute mutation du stock.
+                const produitSnapshot = produit.toObject();
+                const varianteSnapshot = await decrementerStockProduit(produit, quantite, tailleSelectionnee);
 
                 const vendeurId = produit.vendeurId || produit.userId;
                 const groupeVendeur = getOrCreateGroupeVendeur(vendeurId);
 
                 const itemCommande = {
                     produitId: produit._id,
+                    produitSnapshot,
                     quantite,
-                    taille: tailleSelectionnee,
+                    taille: varianteSnapshot?.taille || tailleSelectionnee,
+                    varianteSnapshot: varianteSnapshot || null,
                     devise: deviseProduit,
                     prixUnitaire,
                     prixUnitaireFC: prixUnitaireTTCFC,
@@ -734,9 +745,6 @@ const getVendeurOrders = async (req, res) => {
 
     try {
         const orders = await Order.find({ 'vendorsOrders.vendeurId': userId })
-            // La page vendeur utilise le nom, l'image et la description du
-            // produit. Sans ce populate, produitInfo ne contient qu'un ObjectId.
-            .populate('vendorsOrders.items.produitId', 'nom description image prix devise')
             .populate('acheteurId', 'nom email prenom')
             .sort({ createdAt: -1 });
 
@@ -773,7 +781,8 @@ const getVendeurOrders = async (req, res) => {
                         // cibler précisément un article lors d'une annulation.
                         itemId: item._id,
                         colisGroupId: idGroupe,
-                        produitInfo: item.produitId,
+                        // Le détail produit vient de la copie figée à la création de la commande.
+                        produitInfo: item.produitSnapshot,
                         quantite: item.quantite,
                         taille: item.taille,
                         devise: item.devise || 'FC',
@@ -1386,17 +1395,9 @@ const getAcheteurOrders = async (req, res) => {
 
     try {
         const orders = await Order.find({ acheteurId: userId })
-            // Le frontend affiche les produits de chaque sous-commande vendeur.
-            .populate('vendorsOrders.items.produitId', 'nom image prix devise')
             // Le nom de boutique est affiché dans l’en-tête de chaque colis vendeur.
             .populate({
                 path: 'vendorsOrders.vendeurId',
-                select: 'nom prenom boutique.nomBoutique'
-            })
-            // Conserver le populate du champ plat pour les anciennes commandes.
-            .populate('produitId', 'nom image prix devise')
-            .populate({
-                path: 'vendeurId',
                 select: 'nom prenom boutique.nomBoutique'
             })
             .sort({ createdAt: -1 });
@@ -1432,6 +1433,13 @@ const getAcheteurOrders = async (req, res) => {
             for (let index = 0; index < sousCommandes.length; index += 1) { // Parcourt chaque colis sans exposer les données d’un autre acheteur.
                 const sousCommande = sousCommandes[index]; // Récupère le document Mongoose du colis.
                 const sousCommandePourReponse = commandePourReponse.vendorsOrders[index]; // Récupère son objet destiné au client.
+                for (let itemIndex = 0; itemIndex < (sousCommande.items || []).length; itemIndex += 1) {
+                    const article = sousCommande.items[itemIndex];
+                    const articlePourReponse = sousCommandePourReponse.items[itemIndex];
+                    // Le frontend reçoit le snapshot sous le champ produitId qu'il utilise déjà comme objet produit.
+                    articlePourReponse.produitId = article.produitSnapshot;
+                    delete articlePourReponse.produitSnapshot;
+                }
                 if (normaliserStatutWorkflow(sousCommande.statutVendeur) === 'echec de livraison') {
                     sousCommandePourReponse.notesLivreur = notesLivreurParColis.get(sousCommande.colisGroupId) || '';
                 }
@@ -1835,8 +1843,7 @@ const downloadInvoice = async (req, res) => {
         // Le colisGroupId identifie la sous-commande d’un vendeur. L’acheteur
         // et le vendeur obtiennent donc le PDF du même colis, jamais le panier complet.
         const parentOrder = await Order.findOne({ 'vendorsOrders.colisGroupId': colisGroupId })
-            .populate('acheteurId', 'nom prenom email')
-            .populate('vendorsOrders.items.produitId', 'nom');
+            .populate('acheteurId', 'nom prenom email');
 
         if (!parentOrder) {
             return res.status(404).json({ error: 'Facture introuvable.' });
@@ -1946,9 +1953,10 @@ const downloadInvoice = async (req, res) => {
                 );
 
                 articlesFacturables.forEach(article => {
-                    const produit = article.produitId || {};
-                    const produitId = produit._id?.toString() || produit.toString();
-                    const nomDuProduit = produit.nom || `Produit ${produitId.slice(-6)}`;
+                    const produit = article.produitSnapshot;
+                    const nomDuProduit = article.taille
+                        ? `${produit.nom} - Variante : ${article.taille}`
+                        : produit.nom;
                     const quantite = Number(article.quantite) || 1;
                     const prixU = Number(article.prixUnitaire) || 0;
                     const deviseOrigine = article.devise || 'FC';

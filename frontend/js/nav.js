@@ -92,6 +92,7 @@ async function chargerproduit() {
 
         // 🔍 On récupère la quantité (adapte le nom du champ s'il s'appelle 'quantity' ou 'stock')
     const stock = produit.stock;
+    const estArchive = produit.estArchive === true;
 
     // Affiche le stock de chaque taille sur la carte vendeur, ou la taille unique.
     const variantes = Array.isArray(produit.variantes)
@@ -128,13 +129,25 @@ async function chargerproduit() {
     
     // 🎨 On crée un petit affichage intelligent selon le stock disponible
     let badgeStock = '';
-    if (stock === 0) {
+    if (estArchive) {
+           const dateArchive = produit.archiveLe
+               ? new Date(produit.archiveLe).toLocaleDateString('fr-FR')
+               : '';
+           badgeStock = `<span class="archive-badge"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>Produit archivé${dateArchive ? ` le ${escapeHtml(dateArchive)}` : ''}</span></span>`;
+    } else if (stock === 0) {
            badgeStock = `<span class="stock-badge stock-badge--out"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i><span>Rupture de stock</span></span>`;
     } else if (stock <= 5) {
            badgeStock = `<span class="stock-badge stock-badge--low"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Stock critique : ${stock} restants</span></span>`;
     } else {
            badgeStock = `<span class="stock-badge stock-badge--available"><i class="fa-solid fa-box" aria-hidden="true"></i><span>En stock : ${stock} unités</span></span>`;
     }
+
+    const actionsProduit = estArchive
+        ? `<button onclick="restoreProduct('${produit._id}')" class="restaurer"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>Restaurer</span></button>`
+        : `
+            <a href="modifier.html?id=${produit._id}"><button class="modifier"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Modifier</span></button></a>
+            <button onclick="archiveProduct('${produit._id}')" class="supprimer"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>Archiver</span></button>
+        `;
 
         container.innerHTML += `
         <article class="carte">
@@ -149,8 +162,7 @@ async function chargerproduit() {
                 ${badgeStock}
             </div>
             ${variantesMarkup}
-            <a href="modifier.html?id=${produit._id}"><button class="modifier"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Modifier</span></button></a>
-                <button onclick="deleteProduct('${produit._id}')" class="supprimer"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Supprimer</span></button>
+            ${actionsProduit}
             </div>
         </article>
     `;
@@ -250,32 +262,55 @@ async function chargerproduit() {
 
 
 
-//suppression d un produit
-function deleteProduct(id) {
-    if (confirm("Es-tu sûr de vouloir supprimer ce chef-d'œuvre ?")) {
+// Archive le produit sans effacer sa fiche ni les références de ses commandes.
+async function archiveProduct(id) {
+    if (!confirm("Archiver ce produit ? Il ne sera plus visible ni achetable, mais restera dans vos archives.")) return;
 
-        showLoading(); // On affiche l'icône dès qu'on clique
-
-        fetch(`${CONFIG.API_BASE_URL}/api/products/${id}`, {
-            method: 'DELETE',
-            headers: getHeaders() // le token est ajouté automatiquement !
-        })
-        .then(res => res.json())//on parse la réponse en json
-        .then(data => {
-            hideLoading(); // On cache l'icône une fois fini
-            alert(data.message);// On affiche le message de succès
-            window.location.reload(); // On rafraîchit la page pour voir la disparition
-            
-        })
-        .catch(err => {
-            
-            console.error("Erreur suppression :", err);
-        })
-        .finally(() => {
-            hideLoading(); // On l'arrête dès que les produits sont là ou en cas d'erreur
+    showLoading();
+    try {
+        const response = await fetch(`${CONFIG.API_BASE_URL}/api/products/${id}/archiver`, {
+            method: 'PATCH',
+            headers: getHeaders()
         });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || data.message || 'Impossible d’archiver le produit.');
+        }
+
+        alert(data.message);
+        window.location.reload();
+    } catch (error) {
+        console.error('Erreur lors de l’archivage du produit :', error);
+        alert(error.message || 'Impossible d’archiver le produit.');
+    } finally {
+        hideLoading();
     }
-};
+}
+
+// Réactive une fiche archivée et la rend de nouveau visible dans le catalogue.
+async function restoreProduct(id) {
+    if (!confirm('Restaurer ce produit et le rendre de nouveau visible dans le catalogue ?')) return;
+
+    showLoading();
+    try {
+        const response = await fetch(`${CONFIG.API_BASE_URL}/api/products/${id}/restaurer`, {
+            method: 'PATCH',
+            headers: getHeaders()
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || data.message || 'Impossible de restaurer le produit.');
+        }
+
+        alert(data.message);
+        window.location.reload();
+    } catch (error) {
+        console.error('Erreur lors de la restauration du produit :', error);
+        alert(error.message || 'Impossible de restaurer le produit.');
+    } finally {
+        hideLoading();
+    }
+}
 
 
 // ========== RÉCUPÉRATION DES INFOS DE LA BOUTIQUE ==========

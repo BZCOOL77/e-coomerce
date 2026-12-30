@@ -961,6 +961,8 @@
                 const estEpuise = aDesVariantes
                     ? !varianteDisponible
                     : Number(produit.stock) <= 0;
+                const estArchive = produit.estArchive === true;
+                const estIndisponible = estArchive || estEpuise;
                 const image = produit.image || 'https://via.placeholder.com/800x800?text=Produit';
                 const nom = produit.nom || 'Produit sans nom';
                 const prix = parsePrix(produit.prix || 0);
@@ -995,9 +997,9 @@
                                         name="taille-${produitId}"
                                         value="${escapeHtml(taille)}"
                                         data-variant-size
-                                        ${tailleEpuisee ? 'disabled' : ''}
+                                        ${tailleEpuisee || estArchive ? 'disabled' : ''}
                                     >
-                                    <label for="${optionId}" title="${tailleEpuisee ? 'Épuisé' : `Stock : ${stock}`}">
+                                    <label for="${optionId}" title="${estArchive ? 'Produit archivé' : tailleEpuisee ? 'Épuisé' : `Stock : ${stock}`}">
                                         ${escapeHtml(taille || 'Taille')}
                                     </label>
                                 </div>
@@ -1019,7 +1021,7 @@
                         </div>
 
                         <div class="product-content">
-                            <span class="product-badge">Produit</span>
+                            <span class="product-badge">${estArchive ? 'Archivé' : 'Produit'}</span>
                             <h3 class="product-name">${nomEscaped}</h3>
                             <p class="product-seller">Vendu par : ${vendeurEscaped}</p>
                             <p class="product-price">${formaterPrix(prix, devise)}</p>
@@ -1032,20 +1034,20 @@
 
                             <p class="product-description">${descriptionEscaped}</p>
 
-                            <p class="stock-state ${estEpuise ? 'out-of-stock' : 'in-stock'}">
-                                ${estEpuise ? '❌ Rupture de stock' : '✅ En stock'}
+                            <p class="stock-state ${estIndisponible ? 'out-of-stock' : 'in-stock'}">
+                                ${estArchive ? 'Produit archivé — indisponible à la vente' : estEpuise ? '❌ Rupture de stock' : '✅ En stock'}
                             </p>
                             ${groupeTailles}
 
                             <div class="card-actions">
-                                <button type="button" class="btn-detail" data-detail-id="${produitId}">
+                                <button type="button" class="btn-detail" data-detail-id="${produitId}" ${estArchive ? 'disabled' : ''}>
                                     <i class="fa-solid fa-circle-info"></i>
-                                    <span>Détails</span>
+                                    <span>${estArchive ? 'Fiche archivée' : 'Détails'}</span>
                                 </button>
 
                                 <button
                                     type="button"
-                                    class="btn-cart ${estEpuise ? 'disabled' : ''}"
+                                    class="btn-cart ${estIndisponible ? 'disabled' : ''}"
                                     data-cart-id="${produitId}"
                                     data-cart-name="${nomEscaped}"
                                     data-cart-price="${prix}"
@@ -1053,10 +1055,10 @@
                                     data-cart-devise="${devise}"
                                     data-cart-vendeur="${escapeHtml(produit.vendeurId && typeof produit.vendeurId === 'object' ? (produit.vendeurId._id || '') : (produit.vendeurId || ''))}"
                                     data-has-variants="${aDesVariantes}"
-                                    ${estEpuise ? 'disabled' : ''}
+                                    ${estIndisponible ? 'disabled' : ''}
                                 >
                                     <i class="fa-solid fa-cart-plus"></i>
-                                    <span>${estEpuise ? 'Indisponible' : 'Ajouter au panier'}</span>
+                                    <span>${estArchive ? 'Indisponible' : estEpuise ? 'Indisponible' : 'Ajouter au panier'}</span>
                                 </button>
 
                                 <button type="button" class="btn-remove" data-remove-id="${produitId}">

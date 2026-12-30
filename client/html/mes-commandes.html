@@ -49,6 +49,52 @@
             <p>Chargement de vos achats...</p>
         </div>
     </main>
+
+    <dialog id="details-produit-modal" class="details-produit-modal" aria-labelledby="details-produit-nom">
+        <div class="details-produit-panel">
+            <header class="details-produit-header">
+                <div>
+                    <p id="details-produit-categorie" class="details-produit-category"></p>
+                    <h2 id="details-produit-nom">Détails du produit</h2>
+                </div>
+                <button class="details-produit-close" type="button" aria-label="Fermer les détails du produit">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </header>
+
+            <div class="details-produit-content">
+                <section class="details-produit-gallery" aria-label="Photos du produit">
+                    <div class="details-produit-image-frame">
+                        <img id="details-produit-image-principale" alt="" hidden>
+                        <p id="details-produit-sans-image" hidden>Aucune photo disponible</p>
+                    </div>
+                    <div id="details-produit-miniatures" class="details-produit-thumbnails" aria-label="Choisir une photo"></div>
+                </section>
+
+                <section class="details-produit-information" aria-label="Informations du produit">
+                    <div class="details-produit-price-block">
+                        <span>Prix du produit à la commande</span>
+                        <strong id="details-produit-prix"></strong>
+                    </div>
+                    <p id="details-produit-description" class="details-produit-description"></p>
+                    <dl class="details-produit-facts">
+                        <div>
+                            <dt>Prix unitaire enregistré</dt>
+                            <dd id="details-produit-prix-commande"></dd>
+                        </div>
+                        <div>
+                            <dt>Quantité commandée</dt>
+                            <dd id="details-produit-quantite"></dd>
+                        </div>
+                        <div>
+                            <dt>Variante achetée</dt>
+                            <dd id="details-produit-taille"></dd>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+        </div>
+    </dialog>
     
   
 </body>

@@ -58,7 +58,7 @@ exports.getOneProduct = async (req, res,) => {
         const thing = await Thing.findById(id).populate('vendeurId', PROJECTION_VENDEUR_PUBLIC);
 
         // 3. Vérification si le produit existe
-        if (!thing) {
+        if (!thing || thing.estArchive === true) {
             return res.status(404).json({ message: 'Produit non trouvé !' });
         }
 
@@ -95,7 +95,7 @@ exports.getAllProducts = (req, res) => {
     const { vendeurId, categorie } = validation.data;
 
     // Construire le filtre uniquement avec les valeurs validées.
-    const conditionDeRecherche = {};
+    const conditionDeRecherche = { estArchive: { $ne: true } };
 
     if (vendeurId) {
         conditionDeRecherche.vendeurId = vendeurId;
@@ -145,7 +145,11 @@ exports.updateProduct = async (req, res, next) => {
   try {
     // Limiter la mise à jour au produit appartenant au vendeur connecté et valider les champs.
     const result = await Thing.updateOne(
-      { _id: paramsValidation.data.id, vendeurId: req.auth.userId },
+      {
+        _id: paramsValidation.data.id,
+        vendeurId: req.auth.userId,
+        estArchive: { $ne: true }
+      },
       { $set: productData },
       { runValidators: true }
     );
@@ -168,8 +172,8 @@ exports.updateProduct = async (req, res, next) => {
 
 
 
-// Middleware pour supprimer un produit
-exports.deleteProduct = async (req, res, next) => {
+// Archive un produit sans supprimer sa fiche ni ses références historiques.
+exports.archiveProduct = async (req, res) => {
   // Réutiliser le schéma "getOneProductParamsSchema" commun aux routes produit qui reçoivent un identifiant.
   const validation = getOneProductParamsSchema.safeParse(req.params);
   if (!validation.success) {
@@ -179,24 +183,83 @@ exports.deleteProduct = async (req, res, next) => {
   }
 
   try {
-    // Ne supprimer que le produit appartenant au vendeur connecté.
-    const result = await Thing.deleteOne({
+    // Archive uniquement la fiche appartenant au vendeur, sans détruire ses références historiques.
+    const filtreArchive = {
       _id: validation.data.id,
-      vendeurId: req.auth.userId
+      vendeurId: req.auth.userId,
+      estArchive: { $ne: true }
+    };
+    const result = await Thing.updateOne(filtreArchive, {
+      $set: {
+        estArchive: true,
+        archiveLe: new Date()
+      }
     });
 
-    // Répondre 404 si le produit n’existe pas ou appartient à un autre vendeur.
-    if (result.deletedCount === 0) {//deletedCount est une propriété de l'objet result qui indique combien de documents ont été supprimés. Si aucun document n'a été supprimé, cela signifie que le produit n'existait pas ou n'appartenait pas au vendeur connecté.
-      return res.status(404).json({ message: 'Produit non trouvé !' });
+    if (result.matchedCount === 0) {
+      // Une nouvelle demande d'archivage est idempotente pour le propriétaire du produit.
+      const produitDuVendeur = await Thing.exists({
+        _id: validation.data.id,
+        vendeurId: req.auth.userId
+      });
+      if (!produitDuVendeur) {
+        return res.status(404).json({ message: 'Produit non trouvé !' });
+      }
+      return res.status(200).json({ message: 'Ce produit est déjà archivé.' });
     }
 
-    return res.status(200).json({ message: 'Objet supprimé ! 🗑️' });
+    return res.status(200).json({ message: 'Produit archivé. Il reste conservé dans vos archives.' });
   } catch (error) {
-    logger.error('produits', 'supprimer_produit', 'Échec de la suppression du produit.', {
+    logger.error('produits', 'archiver_produit', 'Échec de l’archivage du produit.', {
       produitId: validation.data.id,
       vendeurId: req.auth?.userId
     }, error);
-    return res.status(500).json({ error: 'Impossible de supprimer le produit.' });
+    return res.status(500).json({ error: 'Impossible d’archiver le produit.' });
+  }
+};
+
+// Restaure une fiche archivée uniquement pour son vendeur propriétaire.
+exports.restoreProduct = async (req, res) => {
+  const validation = getOneProductParamsSchema.safeParse(req.params);
+  if (!validation.success) {
+    return res.status(400).json({
+      message: validation.error.issues[0].message
+    });
+  }
+
+  try {
+    const result = await Thing.updateOne(
+      {
+        _id: validation.data.id,
+        vendeurId: req.auth.userId,
+        estArchive: true
+      },
+      {
+        $set: {
+          estArchive: false,
+          archiveLe: null
+        }
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      const produitDuVendeur = await Thing.exists({
+        _id: validation.data.id,
+        vendeurId: req.auth.userId
+      });
+      if (!produitDuVendeur) {
+        return res.status(404).json({ message: 'Produit non trouvé !' });
+      }
+      return res.status(409).json({ error: 'Ce produit n’est pas archivé.' });
+    }
+
+    return res.status(200).json({ message: 'Produit restauré et de nouveau visible dans le catalogue.' });
+  } catch (error) {
+    logger.error('produits', 'restaurer_produit', 'Échec de la restauration du produit archivé.', {
+      produitId: validation.data.id,
+      vendeurId: req.auth?.userId
+    }, error);
+    return res.status(500).json({ error: 'Impossible de restaurer le produit.' });
   }
 };
 
@@ -218,6 +281,7 @@ exports.searchProducts = async (req, res) => {
         // Échapper les caractères spéciaux pour que q soit recherché comme du texte.
         const query = validation.data.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const produits = await Thing.find({
+            estArchive: { $ne: true },
             nom: { $regex: query, $options: 'i' }
         });
         res.json(produits);
@@ -252,7 +316,8 @@ module.exports = {
   getAllProducts: exports.getAllProducts,
   updateProduct: exports.updateProduct,
   getProductForEdit: exports.getProductForEdit,
-  deleteProduct: exports.deleteProduct,
+  archiveProduct: exports.archiveProduct,
+  restoreProduct: exports.restoreProduct,
   searchProducts: exports.searchProducts,
   getMyProducts: exports.getMyProducts
 

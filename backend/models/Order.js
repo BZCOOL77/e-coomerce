@@ -30,8 +30,12 @@ const mongoose = require('mongoose');
 // On stocke ici les détails financiers de l’article pour le calcul de la facture.
 const orderItemSchema = new mongoose.Schema({
     produitId: { type: mongoose.Schema.Types.ObjectId, ref: 'Thing', required: true },
+    // Copie complète et immuable du document produit au moment de l'achat. le mixed veut qu il peut contenir n'importe quel type de données. Cela permet de conserver l'état exact du produit au moment de la commande, même si le produit est modifié ou supprimé par la suite.
+    produitSnapshot: { type: mongoose.Schema.Types.Mixed, required: true, immutable: true },// immutable veut dire que ce champ ne peut pas être modifié après la création du document.
     quantite: { type: Number, default: 1, min: 1 },
     taille: { type: String, default: null }, // Variante sélectionnée côté client (ex: "M", "42", "XL").
+    // Copie immuable de la variante retenue, avec ses valeurs avant la déduction du stock.
+    varianteSnapshot: { type: mongoose.Schema.Types.Mixed, default: null, immutable: true },
     // Devise et prix d’origine du produit, conservés pour l’historique de la commande.
     devise: { type: String, enum: ['FC', 'USD'], default: 'FC' },
     prixUnitaire: { type: Number, required: true },

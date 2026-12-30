@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const Thing = require('../models/Thing');
 const productsctrl = require('../controller/products');
 const auth = require('../middleware/auth');
 const vendeurOnly = require('../middleware/vendeuronly');
@@ -34,13 +33,9 @@ router.get('/:id', productsctrl.getOneProduct);
 //middleware pour modifier une marchandise
 router.put('/:id',auth,vendeurOnly, productsctrl.updateProduct);
 
-
-
-
-// Middleware pour supprimer un produit
-router.delete('/:id', auth,vendeurOnly, productsctrl.deleteProduct);
-
-
+// Le vendeur propriétaire peut archiver ou restaurer son produit.
+router.patch('/:id/archiver', auth, vendeurOnly, productsctrl.archiveProduct);
+router.patch('/:id/restaurer', auth, vendeurOnly, productsctrl.restoreProduct);
 
 
 //on exporte notres router

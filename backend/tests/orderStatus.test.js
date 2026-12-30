@@ -108,6 +108,17 @@ test("inclut le nom du produit dans l'erreur quand le stock est épuisé", async
         vendeurId: "abcdef012345678901234567",
         stock: 0,
         variantes: [],
+        toObject() {
+            return {
+                _id: this._id,
+                nom: this.nom,
+                devise: this.devise,
+                prix: this.prix,
+                vendeurId: this.vendeurId,
+                stock: this.stock,
+                variantes: this.variantes
+            };
+        },
         save: async () => {}
     });
 
@@ -143,3 +154,152 @@ test("inclut le nom du produit dans l'erreur quand le stock est épuisé", async
     assert.match(response.body.error, /Lampe de bureau/); // Le nom précis du produit figure dans l'erreur.
     assert.match(response.body.error, /stock insuffisant/i); // Le motif du refus reste explicite.
 }); // Termine le test du nom de produit dans l'erreur de stock.
+
+test("enregistre une copie complète du produit et de la variante avant la déduction du stock", async () => {
+    const itemSchema = Order.schema.path("vendorsOrders").schema.path("items").schema;
+    assert.equal(itemSchema.path("produitSnapshot").instance, "Mixed");
+    assert.equal(itemSchema.path("produitSnapshot").isRequired, true);
+    assert.equal(itemSchema.path("produitSnapshot").options.immutable, true);
+    assert.equal(itemSchema.path("varianteSnapshot").options.immutable, true);
+
+    const originalThingFindById = Thing.findById;
+    const originalOrderSave = Order.prototype.save;
+    const originalOrderFind = Order.find;
+    const productId = "0123456789abcdef01234567";
+    const sellerId = "abcdef012345678901234567";
+    const productAtPurchase = {
+        _id: productId,
+        nom: "Manteau d'hiver",
+        description: "Manteau doublé et imperméable.",
+        image: "principale.jpg",
+        image1: "dos.jpg",
+        image2: "detail.jpg",
+        image3: "etiquette.jpg",
+        prix: 250,
+        vendeurId: sellerId,
+        variantes: [
+            { taille: "M", stock: 5 },
+            { taille: "L", stock: 2 }
+        ],
+        devise: "FC",
+        stock: 0,
+        categorie: "Vêtements",
+        totalRatingSum: 12,
+        numReviews: 3,
+        averageRating: 4
+    };
+    const product = {
+        ...productAtPurchase,
+        variantes: productAtPurchase.variantes.map(variante => ({ ...variante })),
+        toObject() {
+            return {
+                ...productAtPurchase,
+                variantes: productAtPurchase.variantes.map(variante => ({ ...variante }))
+            };
+        },
+        save: async () => {}
+    };
+
+    let orderSaved;
+    Thing.findById = async () => product;
+    Order.prototype.save = async function () {
+        orderSaved = this;
+        return this;
+    };
+    // La synchronisation d'expédition ne trouve aucun autre colis dans ce test isolé.
+    Order.find = () => ({ lean: async () => [] });
+
+    const response = {
+        statusCode: null,
+        body: null,
+        status(code) {
+            this.statusCode = code;
+            return this;
+        },
+        json(body) {
+            this.body = body;
+            return this;
+        }
+    };
+
+    try {
+        await orderController.createOrder({
+            body: {
+                articles: [{ produitId: productId, quantite: 2, taille: "M" }],
+                adresseLivraison: {
+                    commune: "LUBUMBASHI",
+                    quartier: "Centre",
+                    avenue: "Avenue test",
+                    telephone: "+243000000000"
+                }
+            },
+            auth: { userId: "9876543210abcdef01234567" },
+            idempotencyKey: "snapshot-test-key"
+        }, response);
+    } finally {
+        Thing.findById = originalThingFindById;
+        Order.prototype.save = originalOrderSave;
+        Order.find = originalOrderFind;
+    }
+
+    assert.equal(response.statusCode, 201);
+    const article = orderSaved.vendorsOrders[0].items[0];
+    assert.equal(article.produitSnapshot.nom, "Manteau d'hiver");
+    assert.equal(article.produitSnapshot.image1, "dos.jpg");
+    assert.equal(article.produitSnapshot.image2, "detail.jpg");
+    assert.equal(article.produitSnapshot.image3, "etiquette.jpg");
+    assert.deepEqual(article.produitSnapshot.variantes, productAtPurchase.variantes);
+    assert.equal(article.produitSnapshot.variantes[0].stock, 5);
+    assert.equal(article.taille, "M");
+    assert.deepEqual(article.varianteSnapshot, productAtPurchase.variantes[0]);
+    assert.equal(product.variantes[0].stock, 3);
+}); // Termine la vérification de l'instantané produit et de la variante achetée.
+
+test("refuse une commande pour un produit archivé avant de déduire le stock", async () => {
+    const originalFindById = Thing.findById;
+    let stockModifie = false;
+    Thing.findById = async () => ({
+        _id: "0123456789abcdef01234567",
+        nom: "Chaussures archivées",
+        estArchive: true,
+        stock: 5,
+        variantes: [],
+        save: async () => {
+            stockModifie = true;
+        }
+    });
+
+    const response = {
+        statusCode: null,
+        body: null,
+        status(code) {
+            this.statusCode = code;
+            return this;
+        },
+        json(body) {
+            this.body = body;
+            return this;
+        }
+    };
+
+    try {
+        await orderController.createOrder({
+            body: {
+                articles: [{ produitId: "0123456789abcdef01234567", quantite: 1, taille: null }],
+                adresseLivraison: {
+                    commune: "LUBUMBASHI",
+                    quartier: "Centre",
+                    avenue: "Avenue test",
+                    telephone: "+243000000000"
+                }
+            },
+            auth: { userId: "9876543210abcdef01234567" }
+        }, response);
+    } finally {
+        Thing.findById = originalFindById;
+    }
+
+    assert.equal(response.statusCode, 400);
+    assert.match(response.body.error, /n'est plus disponible à la vente/i);
+    assert.equal(stockModifie, false);
+}); // Termine le contrôle du blocage des produits archivés à la commande.

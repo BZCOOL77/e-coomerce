@@ -495,6 +495,30 @@ header h2 {
     background: #fff5f3;
 }
 
+.archive-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border: 1px solid #d8c8ed;
+    border-radius: 999px;
+    color: #5b3b7a;
+    background: #f5effb;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.produit-info button.restaurer {
+    border-color: #b7dfcb;
+    background: #edf8f1;
+    color: #17653a;
+}
+
+.produit-info button.restaurer:hover {
+    border-color: #17653a;
+    background: #e0f2e7;
+}
+
 #catalogue:empty::before {
     content: "Aucun produit à afficher pour le moment";
     grid-column: 1 / -1;

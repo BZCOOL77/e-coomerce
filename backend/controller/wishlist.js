@@ -1,5 +1,6 @@
 // controllers/wishlist.js
 const User = require('../models/user');
+const Thing = require('../models/Thing');
 const logger = require('../utilitaire/logger');
 const { PROJECTION_VENDEUR_PUBLIC, serialiserVendeurPublic } = require('../utilitaire/vendeurpublic');
 
@@ -32,6 +33,15 @@ exports.toggleWishlist = async (req, res) => {
       });
 
     } else {
+      // Une fiche archivée reste dans les favoris déjà enregistrés, mais ne peut plus y être ajoutée.
+      const produitDisponible = await Thing.exists({
+        _id: productId,
+        estArchive: { $ne: true }
+      });
+      if (!produitDisponible) {
+        return res.status(404).json({ error: 'Produit introuvable ou archivé.' });
+      }
+
       // 💖 S'il n'y est pas -> On l'ajoute ($addToSet évite les doublons)
       await User.findByIdAndUpdate(userId, {
         $addToSet: { wishlist: productId }
