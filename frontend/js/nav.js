@@ -61,17 +61,6 @@ function hideLoading() {
     if (overlay) overlay.style.display = 'none';
 }
 
-// Échappe les tailles avant de les insérer dans le HTML généré.
-function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, character => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-    })[character]);
-}
-
 // on automatise le placement des produits sur le site
 async function chargerproduit() {
     showLoading(); // On lance le spinner dès le début
@@ -86,7 +75,7 @@ async function chargerproduit() {
     const container = document.getElementById('catalogue')
 
     //on vide le container avant de le remplir
-    container.innerHTML = '';
+    container.replaceChildren();
 
     produits.forEach(produit => {//html pour chaque produit dans la liste des produits
 
@@ -94,78 +83,141 @@ async function chargerproduit() {
     const stock = produit.stock;
     const estArchive = produit.estArchive === true;
 
-    // Affiche le stock de chaque taille sur la carte vendeur, ou la taille unique.
+    const carte = document.createElement('article');
+    carte.className = 'carte';
+
+    const imageContainer = document.createElement('div');
+    imageContainer.className = 'produit-image';
+    const image = document.createElement('img');
+    image.src = produit.image || '';
+    image.alt = produit.nom || '';
+    imageContainer.appendChild(image);
+
+    const infos = document.createElement('div');
+    infos.className = 'produit-info';
+    const nom = document.createElement('h3');
+    nom.className = 'nom';
+    nom.textContent = produit.nom || '';
+    const prix = document.createElement('p');
+    prix.className = 'prix';
+    prix.textContent = `${produit.prix ?? ''} ${produit.devise ?? ''}`;
+    const description = document.createElement('p');
+    description.className = 'description';
+    description.textContent = produit.description || '';
+
+    const stockStatus = document.createElement('div');
+    stockStatus.className = 'stock-status';
+    const badge = document.createElement('span');
+    const iconeStock = document.createElement('i');
+    iconeStock.setAttribute('aria-hidden', 'true');
+    const texteStock = document.createElement('span');
+    if (estArchive) {
+        badge.className = 'archive-badge';
+        iconeStock.className = 'fa-solid fa-box-archive';
+        const dateArchive = produit.archiveLe
+            ? new Date(produit.archiveLe).toLocaleDateString('fr-FR')
+            : '';
+        texteStock.textContent = `Produit archivé${dateArchive ? ` le ${dateArchive}` : ''}`;
+    } else if (stock === 0) {
+        badge.className = 'stock-badge stock-badge--out';
+        iconeStock.className = 'fa-solid fa-circle-xmark';
+        texteStock.textContent = 'Rupture de stock';
+    } else if (stock <= 5) {
+        badge.className = 'stock-badge stock-badge--low';
+        iconeStock.className = 'fa-solid fa-triangle-exclamation';
+        texteStock.textContent = `Stock critique : ${stock} restants`;
+    } else {
+        badge.className = 'stock-badge stock-badge--available';
+        iconeStock.className = 'fa-solid fa-box';
+        texteStock.textContent = `En stock : ${stock} unités`;
+    }
+    badge.append(iconeStock, texteStock);
+    stockStatus.appendChild(badge);
+
     const variantes = Array.isArray(produit.variantes)
         ? produit.variantes.filter(variante => variante && typeof variante === 'object')
         : [];
-    const variantesMarkup = variantes.length > 0
-        ? `
-            <div class="variantes-stock" aria-label="Tailles et stocks">
-                <p class="variantes-stock__titre">Tailles et stocks</p>
-                <ul class="variantes-stock__liste">
-                    ${variantes.map(variante => {
-                        const stockVariante = Number(variante.stock);
-                        const stockValide = variante.stock !== null
-                            && variante.stock !== ''
-                            && Number.isFinite(stockVariante);
-                        const stockClasse = !stockValide
-                            ? 'inconnu'
-                            : stockVariante <= 0 ? 'epuise' : 'disponible';
-                        const stockTexte = !stockValide
-                            ? 'Stock indisponible'
-                            : stockVariante <= 0 ? 'Épuisé' : `${stockVariante} en stock`;
+    let affichageVariantes;
+    if (variantes.length > 0) {
+        affichageVariantes = document.createElement('div');
+        affichageVariantes.className = 'variantes-stock';
+        affichageVariantes.setAttribute('aria-label', 'Tailles et stocks');
+        const titreVariantes = document.createElement('p');
+        titreVariantes.className = 'variantes-stock__titre';
+        titreVariantes.textContent = 'Tailles et stocks';
+        const listeVariantes = document.createElement('ul');
+        listeVariantes.className = 'variantes-stock__liste';
 
-                        return `
-                            <li class="variante-stock">
-                                <span class="variante-stock__taille">${escapeHtml(variante.taille || 'Taille')}</span>
-                                <span class="variante-stock__quantite variante-stock__quantite--${stockClasse}">${stockTexte}</span>
-                            </li>
-                        `;
-                    }).join('')}
-                </ul>
-            </div>
-        `
-        : '<p class="variantes-stock variantes-stock--unique">Taille unique</p>';
-    
-    // 🎨 On crée un petit affichage intelligent selon le stock disponible
-    let badgeStock = '';
-    if (estArchive) {
-           const dateArchive = produit.archiveLe
-               ? new Date(produit.archiveLe).toLocaleDateString('fr-FR')
-               : '';
-           badgeStock = `<span class="archive-badge"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>Produit archivé${dateArchive ? ` le ${escapeHtml(dateArchive)}` : ''}</span></span>`;
-    } else if (stock === 0) {
-           badgeStock = `<span class="stock-badge stock-badge--out"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i><span>Rupture de stock</span></span>`;
-    } else if (stock <= 5) {
-           badgeStock = `<span class="stock-badge stock-badge--low"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Stock critique : ${stock} restants</span></span>`;
+        variantes.forEach(variante => {
+            const stockVariante = Number(variante.stock);
+            const stockValide = variante.stock !== null
+                && variante.stock !== ''
+                && Number.isFinite(stockVariante);
+            const stockClasse = !stockValide
+                ? 'inconnu'
+                : stockVariante <= 0 ? 'epuise' : 'disponible';
+            const stockTexte = !stockValide
+                ? 'Stock indisponible'
+                : stockVariante <= 0 ? 'Épuisé' : `${stockVariante} en stock`;
+            const ligne = document.createElement('li');
+            ligne.className = 'variante-stock';
+            const taille = document.createElement('span');
+            taille.className = 'variante-stock__taille';
+            taille.textContent = variante.taille || 'Taille';
+            const quantite = document.createElement('span');
+            quantite.className = `variante-stock__quantite variante-stock__quantite--${stockClasse}`;
+            quantite.textContent = stockTexte;
+            ligne.append(taille, quantite);
+            listeVariantes.appendChild(ligne);
+        });
+
+        affichageVariantes.append(titreVariantes, listeVariantes);
     } else {
-           badgeStock = `<span class="stock-badge stock-badge--available"><i class="fa-solid fa-box" aria-hidden="true"></i><span>En stock : ${stock} unités</span></span>`;
+        affichageVariantes = document.createElement('p');
+        affichageVariantes.className = 'variantes-stock variantes-stock--unique';
+        affichageVariantes.textContent = 'Taille unique';
     }
 
-    const actionsProduit = estArchive
-        ? `<button onclick="restoreProduct('${produit._id}')" class="restaurer"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>Restaurer</span></button>`
-        : `
-            <a href="modifier.html?id=${produit._id}"><button class="modifier"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Modifier</span></button></a>
-            <button onclick="archiveProduct('${produit._id}')" class="supprimer"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>Archiver</span></button>
-        `;
+    const actionsProduit = document.createElement('div');
+    if (estArchive) {
+        const restaurer = document.createElement('button');
+        restaurer.className = 'restaurer';
+        restaurer.type = 'button';
+        restaurer.addEventListener('click', () => restoreProduct(produit._id));
+        const iconeRestaurer = document.createElement('i');
+        iconeRestaurer.className = 'fa-solid fa-rotate-left';
+        iconeRestaurer.setAttribute('aria-hidden', 'true');
+        const texteRestaurer = document.createElement('span');
+        texteRestaurer.textContent = 'Restaurer';
+        restaurer.append(iconeRestaurer, texteRestaurer);
+        actionsProduit.appendChild(restaurer);
+    } else {
+        const modifier = document.createElement('a');
+        modifier.className = 'modifier';
+        modifier.href = `modifier.html?id=${encodeURIComponent(produit._id)}`;
+        const iconeModifier = document.createElement('i');
+        iconeModifier.className = 'fa-solid fa-pen-to-square';
+        iconeModifier.setAttribute('aria-hidden', 'true');
+        const texteModifier = document.createElement('span');
+        texteModifier.textContent = 'Modifier';
+        modifier.append(iconeModifier, texteModifier);
 
-        container.innerHTML += `
-        <article class="carte">
-            <div class="produit-image">
-                <img src="${produit.image}" alt="${produit.nom}">
-            </div>
-            <div class="produit-info">
-            <h3 class="nom">${produit.nom}</h3>
-            <p class="prix">${produit.prix} ${produit.devise}</p>
-            <p class="description">${produit.description}</p>
-            <div class="stock-status">
-                ${badgeStock}
-            </div>
-            ${variantesMarkup}
-            ${actionsProduit}
-            </div>
-        </article>
-    `;
+        const archiver = document.createElement('button');
+        archiver.className = 'supprimer';
+        archiver.type = 'button';
+        archiver.addEventListener('click', () => archiveProduct(produit._id));
+        const iconeArchiver = document.createElement('i');
+        iconeArchiver.className = 'fa-solid fa-box-archive';
+        iconeArchiver.setAttribute('aria-hidden', 'true');
+        const texteArchiver = document.createElement('span');
+        texteArchiver.textContent = 'Archiver';
+        archiver.append(iconeArchiver, texteArchiver);
+        actionsProduit.append(modifier, archiver);
+    }
+
+    infos.append(nom, prix, description, stockStatus, affichageVariantes, actionsProduit);
+    carte.append(imageContainer, infos);
+    container.appendChild(carte);
 });
 } catch (error) {
     console.error("Erreur chargement :", error);
@@ -334,14 +386,36 @@ async function fetchInfosBoutique() {
         const numero = "numéro : " + (boutique.numeroadresseBoutique || boutique.numeroAdresse || "");
         const telephone = "téléphone : " + (boutique.telephoneBoutique || boutique.telephone || "");
 
-        // Afficher les informations de la boutique dans le DOM
-        infosBoutique.innerHTML = `
-            <img src="${boutique.photoBoutique || 'default-logo.png'}" alt="Logo de la boutique" class="logo-boutique">
-            <h3>${boutique.nomBoutique || "Boutique"}</h3>
-            <p>${boutique.descriptionBoutique || "Aucune description"}</p>
-            <p class="boutique-categorie"><i class="fa-solid fa-tag" aria-hidden="true"></i><span>${boutique.categorieBoutique || "Catégorie non renseignée"}</span></p>
-            <p>${[ville, commune, quartier, avenue, numero, telephone].filter(Boolean).join(", ") || "Adresse non renseignée"}</p>
-        `;
+        const logo = document.createElement('img');
+        logo.src = boutique.photoBoutique || 'default-logo.png';
+        logo.alt = 'Logo de la boutique';
+        logo.className = 'logo-boutique';
+
+        const nomBoutique = document.createElement('h3');
+        nomBoutique.textContent = boutique.nomBoutique || 'Boutique';
+        const descriptionBoutique = document.createElement('p');
+        descriptionBoutique.textContent = boutique.descriptionBoutique || 'Aucune description';
+
+        const categorieBoutique = document.createElement('p');
+        categorieBoutique.className = 'boutique-categorie';
+        const iconeCategorie = document.createElement('i');
+        iconeCategorie.className = 'fa-solid fa-tag';
+        iconeCategorie.setAttribute('aria-hidden', 'true');
+        const texteCategorie = document.createElement('span');
+        texteCategorie.textContent = boutique.categorieBoutique || 'Catégorie non renseignée';
+        categorieBoutique.append(iconeCategorie, texteCategorie);
+
+        const adresseBoutique = document.createElement('p');
+        adresseBoutique.textContent = [ville, commune, quartier, avenue, numero, telephone]
+            .filter(Boolean)
+            .join(', ') || 'Adresse non renseignée';
+        infosBoutique.replaceChildren(
+            logo,
+            nomBoutique,
+            descriptionBoutique,
+            categorieBoutique,
+            adresseBoutique
+        );
     } catch (error) {
         console.error("Erreur lors de la récupération des informations de la boutique :", error);
     }
