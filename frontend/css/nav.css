@@ -434,11 +434,182 @@ header > h2::first-letter { text-transform: uppercase; }
   border-bottom: 1px solid var(--ligne);
 }
 
+.produit-image__ouvrir {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
 .produit-image img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+}
+
+.produit-image__voir-details {
+  position: absolute;
+  right: .45rem;
+  bottom: .45rem;
+  padding: .25rem .55rem;
+  border-radius: 999px;
+  background: rgb(20 32 51 / .82);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 600;
+}
+
+/* ---------- Détails du produit ---------- */
+.produit-modal {
+  position: fixed;
+  inset: 0;
+  width: min(980px, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--ligne);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 24px 70px rgb(13 27 46 / .28);
+}
+
+.produit-modal::backdrop {
+  background: rgb(13 27 46 / .62);
+  backdrop-filter: blur(3px);
+}
+
+.produit-modal__contenu {
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.produit-modal__entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.produit-modal__entete h2 {
+  font: 700 clamp(1.35rem, 3vw, 1.8rem)/1.2 "Playfair Display", Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.produit-modal__fermer {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--ligne);
+  border-radius: 50%;
+  background: var(--surface-douce);
+  color: var(--texte);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.produit-modal__fermer:hover { background: var(--azur-pale); }
+
+.produit-modal__corps {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(250px, .9fr);
+  align-items: start;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.produit-modal__galerie {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+
+.produit-modal__galerie img {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: .5rem;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon-s);
+  background: var(--surface-douce);
+  object-fit: contain;
+}
+
+.produit-modal__galerie img:first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 10;
+}
+
+.produit-modal__sans-image {
+  grid-column: 1 / -1;
+  padding: 2rem 1rem;
+  border-radius: var(--rayon-s);
+  background: var(--surface-douce);
+  color: var(--doux);
+  text-align: center;
+}
+
+.produit-modal__informations h3,
+.produit-modal__variantes h3 {
+  margin: 1rem 0 .4rem;
+  font-size: .95rem;
+}
+
+.produit-modal__prix {
+  color: var(--azur-fonce);
+  font-size: 1.45rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.produit-modal__description {
+  color: var(--doux);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.produit-modal__infos {
+  display: grid;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.produit-modal__infos > div {
+  display: grid;
+  grid-template-columns: minmax(95px, .7fr) minmax(0, 1.3fr);
+  gap: .7rem;
+  padding: .55rem .65rem;
+  border-radius: var(--rayon-s);
+  background: var(--surface-douce);
+}
+
+.produit-modal__infos dt {
+  color: var(--doux);
+  font-size: .82rem;
+}
+
+.produit-modal__infos dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.produit-modal__variantes ul {
+  display: grid;
+  gap: .4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.produit-modal__variantes li {
+  padding: .45rem .65rem;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon-s);
+  color: var(--doux);
 }
 
 .produit-info {
@@ -623,6 +794,16 @@ header > h2::first-letter { text-transform: uppercase; }
   }
 
   .produit-image { padding: .45rem; }
+
+  .produit-modal {
+    width: calc(100% - 1rem);
+    max-height: calc(100vh - 1rem);
+    border-radius: 14px;
+  }
+
+  .produit-modal__contenu { padding: .9rem; }
+  .produit-modal__corps { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .produit-modal__galerie { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .produit-info {
     gap: .4rem;

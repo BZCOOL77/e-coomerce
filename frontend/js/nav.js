@@ -137,10 +137,19 @@ async function chargerproduit() {
 
     const imageContainer = document.createElement('div');
     imageContainer.className = 'produit-image';
+    const imageTrigger = document.createElement('button');
+    imageTrigger.className = 'produit-image__ouvrir';
+    imageTrigger.type = 'button';
+    imageTrigger.setAttribute('aria-label', `Afficher les détails de ${produit.nom || 'ce produit'}`);
+    imageTrigger.addEventListener('click', () => ouvrirDetailsProduit(produit));
     const image = document.createElement('img');
     image.src = produit.image || '';
-    image.alt = produit.nom || '';
-    imageContainer.appendChild(image);
+    image.alt = produit.nom || 'Image du produit';
+    const texteDetails = document.createElement('span');
+    texteDetails.className = 'produit-image__voir-details';
+    texteDetails.textContent = 'Voir les détails';
+    imageTrigger.append(image, texteDetails);
+    imageContainer.appendChild(imageTrigger);
 
     const infos = document.createElement('div');
     infos.className = 'produit-info';
@@ -491,3 +500,149 @@ async function fetchInfosBoutique() {
         console.error("Erreur lors de la récupération des informations de la boutique :", error);
     }
 }
+
+let compteurDetailsProduit = 0;
+
+
+
+// ========== FONCTION POUR OUVRIR LE DIALOGUE DE DÉTAILS DU PRODUIT ==========
+function ouvrirDetailsProduit(produit) {
+    const dialogue = document.createElement('dialog');
+    dialogue.className = 'produit-modal';
+    const declencheur = document.activeElement;
+
+    const contenu = document.createElement('div');
+    contenu.className = 'produit-modal__contenu';
+
+    const entete = document.createElement('div');
+    entete.className = 'produit-modal__entete';
+
+    const titre = document.createElement('h2');
+    titre.id = `details-produit-titre-${++compteurDetailsProduit}`;
+    titre.textContent = produit.nom || 'Détails du produit';
+    dialogue.setAttribute('aria-labelledby', titre.id);
+
+    const boutonFermer = document.createElement('button');
+    boutonFermer.className = 'produit-modal__fermer';
+    boutonFermer.type = 'button';
+    boutonFermer.setAttribute('aria-label', 'Fermer les détails du produit');
+    boutonFermer.textContent = '×';
+    boutonFermer.addEventListener('click', () => dialogue.close());
+    entete.append(titre, boutonFermer);
+
+    const corps = document.createElement('div');
+    corps.className = 'produit-modal__corps';
+
+    const galerie = document.createElement('div');
+    galerie.className = 'produit-modal__galerie';
+    galerie.setAttribute('aria-label', 'Images du produit');
+
+    const images = [produit.image, produit.image1, produit.image2, produit.image3]
+        .filter((url) => typeof url === 'string' && url.trim());
+
+    if (images.length) {
+        images.forEach((url) => {
+            const image = document.createElement('img');
+            image.src = url;
+            image.alt = produit.nom || 'Image du produit';
+            image.addEventListener('error', () => image.remove(), { once: true });
+            galerie.appendChild(image);
+        });
+    } else {
+        const sansImage = document.createElement('p');
+        sansImage.className = 'produit-modal__sans-image';
+        sansImage.textContent = 'Aucune image disponible.';
+        galerie.appendChild(sansImage);
+    }
+
+    const informations = document.createElement('div');
+    informations.className = 'produit-modal__informations';
+
+    const prix = document.createElement('p');
+    prix.className = 'produit-modal__prix';
+    prix.textContent = produit.prix !== undefined && produit.prix !== null
+        ? `${produit.prix} ${produit.devise || ''}`.trim()
+        : 'Prix non renseigné';
+
+    const descriptionTitre = document.createElement('h3');
+    descriptionTitre.textContent = 'Description';
+    const description = document.createElement('p');
+    description.className = 'produit-modal__description';
+    description.textContent = produit.description || 'Aucune description renseignée.';
+
+    const listeInformations = document.createElement('dl');
+    listeInformations.className = 'produit-modal__infos';
+
+    const ajouterInformation = (libelle, valeur) => {
+        const ligne = document.createElement('div');
+        const terme = document.createElement('dt');
+        terme.textContent = libelle;
+        const definition = document.createElement('dd');
+        definition.textContent = valeur;
+        ligne.append(terme, definition);
+        listeInformations.appendChild(ligne);
+    };
+
+    ajouterInformation('Catégorie', produit.categorie || 'Non renseignée');
+    ajouterInformation(
+        'Stock total',
+        produit.stock !== undefined && produit.stock !== null ? String(produit.stock) : 'Non renseigné'
+    );
+    ajouterInformation('Statut', produit.estArchive ? 'Archivé' : 'Actif');
+    if (produit.estArchive && produit.archiveLe) {
+        const dateArchive = new Date(produit.archiveLe);
+        if (Number.isFinite(dateArchive.getTime())) {
+            ajouterInformation('Date d’archivage', dateArchive.toLocaleDateString('fr-FR'));
+        }
+    }
+
+    const sectionVariantes = document.createElement('section');
+    sectionVariantes.className = 'produit-modal__variantes';
+    const titreVariantes = document.createElement('h3');
+    titreVariantes.textContent = 'Tailles et stocks';
+    sectionVariantes.appendChild(titreVariantes);
+
+    const variantes = Array.isArray(produit.variantes)
+        ? produit.variantes.filter((variante) => variante && typeof variante === 'object')
+        : [];
+    if (variantes.length) {
+        const listeVariantes = document.createElement('ul');
+        variantes.forEach((variante) => {
+            const element = document.createElement('li');
+            const taille = variante.taille || 'Variante';
+            const stock = variante.stock !== undefined && variante.stock !== null
+                ? variante.stock
+                : 'Non renseigné';
+            element.textContent = `${taille} — stock : ${stock}`;
+            listeVariantes.appendChild(element);
+        });
+        sectionVariantes.appendChild(listeVariantes);
+    } else {
+        const sansVariante = document.createElement('p');
+        sansVariante.textContent = 'Aucune variante renseignée.';
+        sectionVariantes.appendChild(sansVariante);
+    }
+
+    informations.append(
+        prix,
+        descriptionTitre,
+        description,
+        listeInformations,
+        sectionVariantes
+    );
+    corps.append(galerie, informations);
+    contenu.append(entete, corps);
+    dialogue.appendChild(contenu);
+
+    dialogue.addEventListener('click', (event) => {
+        if (event.target === dialogue) dialogue.close();
+    });
+    dialogue.addEventListener('close', () => {
+        dialogue.remove();
+        if (declencheur instanceof HTMLElement) declencheur.focus();
+    }, { once: true });
+
+    document.body.appendChild(dialogue);
+    dialogue.showModal();
+}
+// ========== FIN DE LA FONCTION POUR OUVRIR LE DIALOGUE DE DÉTAILS DU PRODUIT ==========

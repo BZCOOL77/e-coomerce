@@ -2,8 +2,10 @@
 <html>
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <script src="../../client/js/url.js"></script><!--url api-->
     <link rel="stylesheet" href="../css/syleform.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <script src="../js/header-auth.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="../../client/icon/nsoko-favicon.svg">
 </head>
@@ -11,35 +13,80 @@
     <!--pour le loader-->
     <div id="overlay"></div>
     <div id="loader"><div class="spinner"></div></div>
-    <button id="retour" onclick="window.location.href='nav.html'">Retour</button>
-    <h1>Renseignez les informations de votre produit</h1>
+    <header class="form-header">
+        <div class="form-header__top">
+            <a id="retour" class="form-back" href="nav.html">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                <span>Retour à ma boutique</span>
+            </a>
+            <span class="form-brand">
+                <img src="../../client/icon/nsoko-fond-sombre.svg" alt="NSOKO" width="56" height="12">
+            </span>
+        </div>
+        <div class="form-header__title">
+            <h1>Modifier un produit</h1>
+            <p>Mettez à jour les informations de votre article.</p>
+        </div>
+    </header>
     
     <form id="productForm">
-        <p class="p1">Remplissez le formulaire de vente</p>
-        <input type="text" id="nom" placeholder="Nom du produit" required><br>
-        <input type="number" id="prix" placeholder="Prix" required><br>
-        <textarea id="description" placeholder="Description" required></textarea><br>
-        <input type="text" id="image" placeholder="Lien de l'image" required><br>
-        <input type="text" id="image1" placeholder="Lien de l'image" ><br>
-        <input type="text" id="image2" placeholder="Lien de l'image" ><br>
-        <input type="text" id="image3" placeholder="Lien de l'image" ><br>
-        <input type="number" id="stock" name="stock" min="1" value="10" placeholder="quantité en stock" required class="form-input"><br>
+        <div class="form-field">
+            <label for="nom">Nom du produit</label>
+            <input type="text" id="nom" required>
+        </div>
+        <div class="form-row">
+            <div class="form-field">
+                <label for="prix">Prix</label>
+                <input type="number" id="prix" required>
+            </div>
+            <div class="devise">
+                <label for="devise">Devise :</label>
+                <select id="devise" name="devise" required>
+                    <option value="FC">Franc congolais (FC)</option>
+                    <option value="USD">USD ($)</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-field">
+            <label for="description">Description</label>
+            <textarea id="description" required></textarea>
+        </div>
+        <fieldset class="images-section">
+            <legend>Photos du produit</legend>
+            <div class="form-field">
+                <label for="image">Image principale (lien)</label>
+                <input type="text" id="image" required>
+            </div>
+            <div class="form-field">
+                <label for="image1">Image complémentaire 1 (lien, facultatif)</label>
+                <input type="text" id="image1">
+            </div>
+            <div class="form-field">
+                <label for="image2">Image complémentaire 2 (lien, facultatif)</label>
+                <input type="text" id="image2">
+            </div>
+            <div class="form-field">
+                <label for="image3">Image complémentaire 3 (lien, facultatif)</label>
+                <input type="text" id="image3">
+            </div>
+            <div id="apercu-images" class="image-preview" aria-live="polite" aria-label="Aperçu des images"></div>
+        </fieldset>
+        <div class="form-field">
+            <label for="stock">Stock total (saisie manuelle)</label>
+            <input type="number" id="stock" name="stock" min="1" value="10" required class="form-input">
+            <small class="form-help">Ce total est indépendant des stocks saisis pour chaque taille.</small>
+        </div>
         <!-- Les variantes sont chargées depuis le produit et modifiables individuellement. -->
-        <label for="container-tailles">Gestion des tailles et pointures :</label>
-        <div id="container-tailles"></div>
-        <button type="button" id="ajouter-taille" style="background: #3182ce; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin: 5px 0 12px;">
+        <fieldset class="tailles-section">
+            <legend>Gestion des tailles et pointures</legend>
+            <div id="container-tailles"></div>
+        <button type="button" id="ajouter-taille" class="ajouter-taille">
             + Ajouter une autre taille
         </button>
+        </fieldset>
 
-        <!-- selection de la devise -->
-        <div class="devise">
-            <label for="devise">Devise :</label>
-            <select id="devise" name="devise" required>
-                <option value="FC">Franc congolais (FC)</option>
-                <option value="USD">USD ($)</option>
-            </select>
-        </div>
-
+        <fieldset class="categorie-section">
+            <legend>Catégorie du produit</legend>
         <div class="categorie">
             <input type="radio" id="categorie1" name="categorie" value="Électronique" required>
             <label for="categorie1">Électronique</label>
@@ -102,6 +149,7 @@
             <input type="radio" id="categorie5" name="categorie" value="Autres">
             <label for="categorie5">Autres</label>
         </div>
+        </fieldset>
 
         <button type="submit" id="envoyer">terminer</button>
     </form>
@@ -124,35 +172,46 @@ function hideLoading() {
 }
 
 const taillesContainer = document.getElementById('container-tailles');
+let numeroLigneTaille = 0;
 
 // Ajoute une ligne de variante et préremplit ses champs lorsqu'elle existe déjà.
 function ajouterLigneTaille(variante = {}) {
     const ligne = document.createElement('div');
     ligne.className = 'ligne-taille';
-    ligne.style.cssText = 'display: flex; gap: 10px; margin-bottom: 8px;';
+    numeroLigneTaille += 1;
 
+    const champTaille = document.createElement('div');
+    champTaille.className = 'champ-taille';
+    const tailleId = `taille-${numeroLigneTaille}`;
+    const tailleLabel = document.createElement('label');
+    tailleLabel.htmlFor = tailleId;
+    tailleLabel.textContent = 'Taille / pointure';
     const tailleInput = document.createElement('input');
     tailleInput.type = 'text';
+    tailleInput.id = tailleId;
     tailleInput.className = 'input-taille';
-    tailleInput.placeholder = 'Taille (ex: M, 41, XL)';
     tailleInput.value = variante.taille ?? '';
-    tailleInput.style.flex = '2';
-    tailleInput.setAttribute('aria-label', 'Taille ou pointure');
+    champTaille.append(tailleLabel, tailleInput);
 
+    const champStock = document.createElement('div');
+    champStock.className = 'champ-taille';
+    const stockId = `stock-taille-${numeroLigneTaille}`;
+    const stockLabel = document.createElement('label');
+    stockLabel.htmlFor = stockId;
+    stockLabel.textContent = 'Stock de cette taille';
     const stockInput = document.createElement('input');
     stockInput.type = 'number';
+    stockInput.id = stockId;
     stockInput.className = 'input-stock-taille';
-    stockInput.placeholder = 'Stock';
     stockInput.min = '0';
     stockInput.value = variante.stock ?? '';
-    stockInput.style.flex = '1';
-    stockInput.setAttribute('aria-label', 'Stock de cette taille');
+    champStock.append(stockLabel, stockInput);
 
     const supprimerButton = document.createElement('button');
     supprimerButton.type = 'button';
-    supprimerButton.textContent = 'Supprimer';
+    supprimerButton.className = 'supprimer-taille';
+    supprimerButton.textContent = '×';
     supprimerButton.setAttribute('aria-label', 'Supprimer cette taille');
-    supprimerButton.style.cssText = 'background: red; color: white; border: none; padding: 5px 10px; cursor: pointer;';
     supprimerButton.addEventListener('click', () => {
         // Garde une ligne disponible, notamment pour pouvoir saisir une première variante.
         if (taillesContainer.children.length > 1) {
@@ -163,7 +222,7 @@ function ajouterLigneTaille(variante = {}) {
         }
     });
 
-    ligne.append(tailleInput, stockInput, supprimerButton);
+    ligne.append(champTaille, champStock, supprimerButton);
     taillesContainer.appendChild(ligne);
 }
 
@@ -171,6 +230,63 @@ function ajouterLigneTaille(variante = {}) {
 // script pour modifier un produit
 
     const form = document.getElementById('productForm');
+    const apercuImages = document.getElementById('apercu-images');
+    const champsImages = [
+        { id: 'image', label: 'Image principale' },
+        { id: 'image1', label: 'Image complémentaire 1' },
+        { id: 'image2', label: 'Image complémentaire 2' },
+        { id: 'image3', label: 'Image complémentaire 3' }
+    ].map(champ => ({
+        ...champ,
+        input: document.getElementById(champ.id)
+    }));
+
+    function actualiserApercuImages() {
+        apercuImages.replaceChildren();
+
+        champsImages.forEach(({ input, label }) => {
+            const valeur = input.value.trim();
+            if (!valeur) return;
+
+            let urlImage;
+            try {
+                urlImage = new URL(valeur, document.baseURI);
+            } catch {
+                afficherErreurApercu(label);
+                return;
+            }
+
+            if (!['http:', 'https:'].includes(urlImage.protocol) && !valeur.startsWith('data:image/')) {
+                afficherErreurApercu(label);
+                return;
+            }
+
+            const figure = document.createElement('figure');
+            const image = document.createElement('img');
+            image.src = urlImage.href;
+            image.alt = `Aperçu : ${label}`;
+            const legende = document.createElement('figcaption');
+            legende.textContent = label;
+            image.addEventListener('error', () => {
+                image.hidden = true;
+                legende.textContent = `${label} : aperçu indisponible`;
+            }, { once: true });
+            figure.append(image, legende);
+            apercuImages.appendChild(figure);
+        });
+    }
+
+    function afficherErreurApercu(label) {
+        const message = document.createElement('p');
+        message.className = 'image-preview__erreur';
+        message.textContent = `${label} : entrez un lien HTTP/HTTPS ou une image intégrée valide.`;
+        apercuImages.appendChild(message);
+    }
+
+    champsImages.forEach(({ input }) => {
+        input.addEventListener('input', actualiserApercuImages);
+    });
+
     
     // 1. On récupère l'ID du produit dans l'URL (ex: modifier.html?id=12345)
     const urlParams = new URLSearchParams(window.location.search);
@@ -201,10 +317,11 @@ function ajouterLigneTaille(variante = {}) {
             document.getElementById('nom').value = produit.nom;
             document.getElementById('prix').value = produit.prix;
             document.getElementById('description').value = produit.description;
-            document.getElementById('image').value = produit.image;
-            document.getElementById('image1').value = produit.image1;
-            document.getElementById('image2').value = produit.image2;
-            document.getElementById('image3').value = produit.image3;
+            document.getElementById('image').value = produit.image ?? '';
+            document.getElementById('image1').value = produit.image1 ?? '';
+            document.getElementById('image2').value = produit.image2 ?? '';
+            document.getElementById('image3').value = produit.image3 ?? '';
+            actualiserApercuImages();
             document.getElementById('stock').value = produit.stock;
             document.getElementById('devise').value = produit.devise;
             const categorieInput = Array.from(document.querySelectorAll('input[name="categorie"]'))

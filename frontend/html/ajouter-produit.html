@@ -2,8 +2,10 @@
 <html>
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <script src="../../client/js/url.js"></script>
     <link rel="stylesheet" href="../css/syleform.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <script src="../js/header-auth.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="../../client/icon/nsoko-favicon.svg">
 </head>
@@ -11,41 +13,91 @@
     <!--pour le loader-->
     <div id="overlay"></div>
     <div id="loader"><div class="spinner"></div></div>
-    <button id="retour" onclick="window.location.href='nav.html'">Retour</button>
-    <h1>Renseignez les informations de votre produit</h1>
+    <header class="form-header">
+        <div class="form-header__top">
+            <a id="retour" class="form-back" href="nav.html">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                <span>Retour à ma boutique</span>
+            </a>
+            <span class="form-brand">
+                <img src="../../client/icon/nsoko-fond-sombre.svg" alt="NSOKO" width="56" height="12">
+            </span>
+        </div>
+        <div class="form-header__title">
+            <h1>Ajouter un produit</h1>
+            <p>Présentez votre article et préparez-le à la vente.</p>
+        </div>
+    </header>
     
     <form id="productForm">
-        <p class="p1">Remplissez le formulaire de vente</p>
-        <input type="text" id="nom" placeholder="Nom du produit" required><br>
-        <input type="number" id="prix" placeholder="Prix" required><br>
-        <textarea id="description" placeholder="Description" required></textarea><br>
-        <input type="text" id="image" placeholder="Lien de l'image" required><br>
-        <input type="text" id="image1" placeholder="Lien de l'image" ><br>
-        <input type="text" id="image2" placeholder="Lien de l'image" ><br>
-        <input type="text" id="image3" placeholder="Lien de l'image" ><br>
-        <input type="number" id="stock" name="stock" min="1" value="10" placeholder="quantité en stock" required class="form-input"><br>
-        <!-- GESTION DE TAILLE -->
-         <label>Gestion des Tailles et Pointures :</label>
-        <div id="container-tailles">
-            <!-- Ligne de variante type -->
-            <div class="ligne-taille" style="display: flex; gap: 10px; margin-bottom: 8px;">
-                <input type="text" placeholder="Taille (ex: M, 41, XL)" class="input-taille"  style="flex: 2;">
-                <input type="number" placeholder="Stock" class="input-stock-taille" min="0"  style="flex: 1;">
-                <button type="button" onclick="supprimerLigneTaille(this)" style="background: red; color: white; border: none; padding: 5px 10px; cursor: pointer;">❌</button>
+        <div class="form-field">
+            <label for="nom">Nom du produit</label>
+            <input type="text" id="nom" required>
+        </div>
+        <div class="form-row">
+            <div class="form-field">
+                <label for="prix">Prix</label>
+                <input type="number" id="prix" required>
+            </div>
+            <div class="devise">
+                <label for="devise">Devise :</label>
+                <select id="devise" name="devise" required>
+                    <option value="FC">Franc congolais (FC)</option>
+                    <option value="USD">USD ($)</option>
+                </select>
             </div>
         </div>
-        <button type="button" onclick="ajouterLigneTaille()" style="background: #3182ce; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-top: 5px;">+ Ajouter une autre taille</button>
-         
-        <!-- Selection de la devise -->
-        <div class="devise">
-            <label for="devise">Devise :</label>
-            <select id="devise" name="devise" required>
-                <option value="FC">Franc congolais (FC)</option>
-                <option value="USD">USD ($)</option>
-            </select>
+        <div class="form-field">
+            <label for="description">Description</label>
+            <textarea id="description" required></textarea>
         </div>
-
+        <fieldset class="images-section">
+            <legend>Photos du produit</legend>
+        <div class="form-field">
+            <label for="image">Image principale (lien)</label>
+            <input type="text" id="image" required>
+        </div>
+        <div class="form-field">
+            <label for="image1">Image complémentaire 1 (lien, facultatif)</label>
+            <input type="text" id="image1">
+        </div>
+        <div class="form-field">
+            <label for="image2">Image complémentaire 2 (lien, facultatif)</label>
+            <input type="text" id="image2">
+        </div>
+        <div class="form-field">
+            <label for="image3">Image complémentaire 3 (lien, facultatif)</label>
+            <input type="text" id="image3">
+        </div>
+        <div id="apercu-images" class="image-preview" aria-live="polite" aria-label="Aperçu des images"></div>
+        </fieldset>
+        <div class="form-field">
+            <label for="stock">Stock total (saisie manuelle)</label>
+            <input type="number" id="stock" name="stock" min="1" value="10" required class="form-input">
+            <small class="form-help">Ce total est indépendant des stocks saisis pour chaque taille.</small>
+        </div>
+        <!-- GESTION DE TAILLE -->
+        <fieldset class="tailles-section">
+            <legend>Gestion des tailles et pointures</legend>
+        <div id="container-tailles">
+            <div class="ligne-taille">
+                <div class="champ-taille">
+                    <label for="taille-1">Taille / pointure</label>
+                    <input type="text" id="taille-1" class="input-taille">
+                </div>
+                <div class="champ-taille">
+                    <label for="stock-taille-1">Stock de cette taille</label>
+                    <input type="number" id="stock-taille-1" class="input-stock-taille" min="0">
+                </div>
+                <button type="button" class="supprimer-taille" onclick="supprimerLigneTaille(this)" aria-label="Supprimer cette taille">×</button>
+            </div>
+        </div>
+        <button type="button" class="ajouter-taille" onclick="ajouterLigneTaille()">+ Ajouter une autre taille</button>
+        </fieldset>
+         
         <!-- Categories envoyees a l'API avec leurs valeurs exactes. -->
+        <fieldset class="categorie-section">
+            <legend>Catégorie du produit</legend>
         <div class="categorie">
             <input type="radio" id="categorie1" name="categorie" value="Électronique" required>
             <label for="categorie1">Électronique</label>
@@ -108,6 +160,7 @@
             <input type="radio" id="categorie5" name="categorie" value="Autres">
             <label for="categorie5">Autres</label>
         </div>
+        </fieldset>
         
         
         <button type="submit" id="envoyer">Terminer</button>
@@ -130,6 +183,62 @@
     }
 
     const form = document.getElementById('productForm');
+    const apercuImages = document.getElementById('apercu-images');
+    const champsImages = [
+        { id: 'image', label: 'Image principale' },
+        { id: 'image1', label: 'Image complémentaire 1' },
+        { id: 'image2', label: 'Image complémentaire 2' },
+        { id: 'image3', label: 'Image complémentaire 3' }
+    ].map(champ => ({
+        ...champ,
+        input: document.getElementById(champ.id)
+    }));
+
+    function actualiserApercuImages() {
+        apercuImages.replaceChildren();
+
+        champsImages.forEach(({ input, label }) => {
+            const valeur = input.value.trim();
+            if (!valeur) return;
+
+            let urlImage;
+            try {
+                urlImage = new URL(valeur, document.baseURI);
+            } catch (error) {
+                afficherErreurApercu(label);
+                return;
+            }
+
+            if (!['http:', 'https:'].includes(urlImage.protocol) && !valeur.startsWith('data:image/')) {
+                afficherErreurApercu(label);
+                return;
+            }
+
+            const figure = document.createElement('figure');
+            const image = document.createElement('img');
+            image.src = urlImage.href;
+            image.alt = `Aperçu : ${label}`;
+            const legende = document.createElement('figcaption');
+            legende.textContent = label;
+            image.addEventListener('error', () => {
+                image.hidden = true;
+                legende.textContent = `${label} : aperçu indisponible`;
+            }, { once: true });
+            figure.append(image, legende);
+            apercuImages.appendChild(figure);
+        });
+    }
+
+    function afficherErreurApercu(label) {
+        const message = document.createElement('p');
+        message.className = 'image-preview__erreur';
+        message.textContent = `${label} : entrez un lien HTTP/HTTPS ou une image intégrée valide.`;
+        apercuImages.appendChild(message);
+    }
+
+    champsImages.forEach(({ input }) => {
+        input.addEventListener('input', actualiserApercuImages);
+    });
 
     const envoyerproduit = async (event) => {
         event.preventDefault(); // On stop le rechargement de la page
@@ -201,16 +310,47 @@
 
 
 //bouton pour ajouter une nouvelle ligne de taille
+let numeroLigneTaille = 1;
+
 function ajouterLigneTaille() {
     const container = document.getElementById('container-tailles');
     const div = document.createElement('div');
     div.className = 'ligne-taille';
-    div.style.cssText = "display: flex; gap: 10px; margin-bottom: 8px;";
-    div.innerHTML = `
-        <input type="text" placeholder="Taille (ex: L, 42)" class="input-taille" required style="flex: 2;">
-        <input type="number" placeholder="Stock" class="input-stock-taille" min="0" required style="flex: 1;">
-        <button type="button" onclick="supprimerLigneTaille(this)" style="background: red; color: white; border: none; padding: 5px 10px; cursor: pointer;">❌</button>
-    `;
+    numeroLigneTaille += 1;
+
+    const champTaille = document.createElement('div');
+    champTaille.className = 'champ-taille';
+    const labelTaille = document.createElement('label');
+    labelTaille.htmlFor = `taille-${numeroLigneTaille}`;
+    labelTaille.textContent = 'Taille / pointure';
+    const inputTaille = document.createElement('input');
+    inputTaille.type = 'text';
+    inputTaille.id = `taille-${numeroLigneTaille}`;
+    inputTaille.className = 'input-taille';
+    inputTaille.required = true;
+    champTaille.append(labelTaille, inputTaille);
+
+    const champStock = document.createElement('div');
+    champStock.className = 'champ-taille';
+    const labelStock = document.createElement('label');
+    labelStock.htmlFor = `stock-taille-${numeroLigneTaille}`;
+    labelStock.textContent = 'Stock de cette taille';
+    const inputStock = document.createElement('input');
+    inputStock.type = 'number';
+    inputStock.id = `stock-taille-${numeroLigneTaille}`;
+    inputStock.className = 'input-stock-taille';
+    inputStock.min = '0';
+    inputStock.required = true;
+    champStock.append(labelStock, inputStock);
+
+    const supprimer = document.createElement('button');
+    supprimer.type = 'button';
+    supprimer.className = 'supprimer-taille';
+    supprimer.setAttribute('aria-label', 'Supprimer cette taille');
+    supprimer.textContent = '×';
+    supprimer.addEventListener('click', () => supprimerLigneTaille(supprimer));
+
+    div.append(champTaille, champStock, supprimer);
     container.appendChild(div);
 }
 
