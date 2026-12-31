@@ -1,17 +1,18 @@
 /* ================= NSOKO : espace vendeur (aligné nav.html + nav.js) ================= */
 :root {
-  --nuit: #0B0F1A;
-  --nuit-doux: #111621;
+  --nuit: #142f4d;
+  --nuit-clair: #205d91;
+  --nuit-doux: #1b3853;
   --azur: #0867b2;
   --azur-fonce: #064f8a;
   --azur-pale: #e8f2fb;
-  --fond: #f3f5f8;
-  --surface: #ffffff;
-  --surface-douce: #f8fafc;
+  --fond: #f5f2ec;
+  --surface: #fffdf9;
+  --surface-douce: #f7f3eb;
   --texte: #142033;
   --doux: #5a6779;
-  --ligne: #dde3ec;
-  --ligne-forte: #c6d1df;
+  --ligne: #e6dfd4;
+  --ligne-forte: #d4c9ba;
 
   --vert: #146c43;
   --vert-fond: #e6f4ec;
@@ -97,7 +98,7 @@ header {
   grid-template-rows: auto auto auto;
   align-items: center;
   row-gap: 0;
-  background: var(--nuit);
+  background: linear-gradient(130deg, var(--nuit), var(--nuit-clair));
   color: #fff;
   padding: 0 var(--marge) 1rem;
   border-bottom: 1px solid rgb(255 255 255 / .08);
@@ -106,7 +107,7 @@ header {
 .header-back {
   position: absolute;
   top: .35rem;
-  left: var(--marge);
+  right: var(--marge);
   z-index: 1;
   display: inline-flex;
   align-items: center;
@@ -146,7 +147,6 @@ header > .brand-logo {
   width: min(360px, 90vw);
   aspect-ratio: 828 / 160;
   overflow: hidden;
-  background: var(--nuit);
 }
 
 header > .brand-logo img {
@@ -291,7 +291,7 @@ header > h2::first-letter { text-transform: uppercase; }
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgb(255 255 255 / .95);
+  background: rgb(255 253 249 / .96);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--ligne);
 }
@@ -320,9 +320,16 @@ header > h2::first-letter { text-transform: uppercase; }
   transition: background-color .18s ease, color .18s ease;
 }
 
+#main nav > button {
+  border: 1px solid var(--ligne);
+  background: var(--surface);
+  color: var(--texte);
+}
+
 #main nav > button:hover,
 #main nav > button.is-active {
   background: var(--azur-pale);
+  border-color: #b8d5ee;
   color: var(--azur-fonce);
 }
 
@@ -334,6 +341,56 @@ header > h2::first-letter { text-transform: uppercase; }
 }
 #main nav > .nav-action:hover { background: var(--azur-fonce); }
 
+/* ---------- Filtres du catalogue ---------- */
+.product-filters {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  max-width: var(--largeur-max);
+  margin-inline: auto;
+  padding: 1rem var(--marge) 0;
+}
+
+.product-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 42px;
+  padding: .45rem .8rem;
+  border: 1px solid var(--ligne);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--doux);
+  font-size: .82rem;
+  font-weight: 600;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.product-filter:hover {
+  border-color: #b8d5ee;
+  color: var(--azur-fonce);
+}
+
+.product-filter.is-active {
+  border-color: var(--azur-fonce);
+  background: var(--azur-fonce);
+  color: #fff;
+}
+
+.product-filter__count {
+  min-width: 1.4rem;
+  padding: .05rem .35rem;
+  border-radius: 999px;
+  background: rgb(20 32 51 / .08);
+  font-size: .72rem;
+  text-align: center;
+}
+
+.product-filter.is-active .product-filter__count {
+  background: rgb(255 255 255 / .2);
+}
+
 /* ---------- Catalogue vendeur ---------- */
 .product-grid {
   display: grid;
@@ -342,6 +399,15 @@ header > h2::first-letter { text-transform: uppercase; }
   max-width: var(--largeur-max);
   margin-inline: auto;
   padding: 1.75rem var(--marge) 4rem;
+}
+
+.carte[hidden] { display: none; }
+
+.produits-vides {
+  grid-column: 1 / -1;
+  padding: 2rem 1rem;
+  color: var(--doux);
+  text-align: center;
 }
 
 .carte {
@@ -508,7 +574,7 @@ header > h2::first-letter { text-transform: uppercase; }
   }
 
   .header-back {
-    left: .65rem;
+    right: .65rem;
     min-height: 34px;
     padding: .3rem .45rem;
     gap: .35rem;
@@ -538,7 +604,54 @@ header > h2::first-letter { text-transform: uppercase; }
   }
   #main nav > .nav-action { margin-left: 0; }
 
-  .product-grid { gap: 1rem; padding-top: 1.25rem; }
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .7rem;
+    padding: .9rem .55rem 2rem;
+  }
+
+  .product-filters {
+    gap: .4rem;
+    padding: .8rem .55rem 0;
+  }
+
+  .product-filter {
+    flex: 1;
+    min-height: 44px;
+    padding-inline: .5rem;
+    font-size: .74rem;
+  }
+
+  .produit-image { padding: .45rem; }
+
+  .produit-info {
+    gap: .4rem;
+    padding: .65rem;
+  }
+
+  .produit-info .nom { font-size: .88rem; }
+  .prix { font-size: 1.05rem; }
+  .description { font-size: .76rem; }
+
+  .stock-badge,
+  .archive-badge {
+    gap: .3rem;
+    padding: .25rem .45rem;
+    font-size: .66rem;
+  }
+
+  .produit-info > div:last-child {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .35rem;
+  }
+
+  .modifier,
+  .supprimer,
+  .restaurer {
+    min-height: 40px;
+    padding-inline: .4rem;
+    font-size: .76rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

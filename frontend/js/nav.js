@@ -22,6 +22,8 @@ function initDOM() {
     const hist = document.getElementById('hist');
     const compte = document.getElementById('compte');
     const commandepage = document.getElementById('commande');
+    const filtreActifs = document.getElementById('filtre-actifs');
+    const filtreArchives = document.getElementById('filtre-archives');
     
     // Ajout de l'écouteur au bouton panier pour afficher un message
     // ⚠️ CORRECTION : Vérification 'if (panier)' pour éviter une erreur si l'élément n'existe pas
@@ -42,6 +44,13 @@ function initDOM() {
             window.location.href = '../../client/html/client.html';
         });
     }
+
+    if (filtreActifs) {
+        filtreActifs.addEventListener('click', () => afficherFiltreProduits(false));
+    }
+    if (filtreArchives) {
+        filtreArchives.addEventListener('click', () => afficherFiltreProduits(true));
+    }
 }
 
 // ========== FONCTIONS DE GESTION DU LOADER (SPINNER) ==========
@@ -59,6 +68,45 @@ function hideLoading() {
     if (loader) loader.style.display = 'none';
     // On cache aussi l'overlay
     if (overlay) overlay.style.display = 'none';
+}
+
+function afficherFiltreProduits(afficherArchives) {
+    const catalogue = document.getElementById('catalogue');
+    const filtreActifs = document.getElementById('filtre-actifs');
+    const filtreArchives = document.getElementById('filtre-archives');
+    const compteurActifs = document.getElementById('nombre-actifs');
+    const compteurArchives = document.getElementById('nombre-archives');
+    const cartes = catalogue.querySelectorAll('.carte');
+    let nombreActifs = 0;
+    let nombreArchives = 0;
+    let nombreAffiche = 0;
+
+    cartes.forEach(carte => {
+        const estArchive = carte.dataset.archive === 'true';
+        nombreArchives += estArchive ? 1 : 0;
+        nombreActifs += estArchive ? 0 : 1;
+        carte.hidden = estArchive !== afficherArchives;
+        nombreAffiche += carte.hidden ? 0 : 1;
+    });
+
+    compteurActifs.textContent = nombreActifs;
+    compteurArchives.textContent = nombreArchives;
+    filtreActifs.classList.toggle('is-active', !afficherArchives);
+    filtreArchives.classList.toggle('is-active', afficherArchives);
+    filtreActifs.setAttribute('aria-pressed', String(!afficherArchives));
+    filtreArchives.setAttribute('aria-pressed', String(afficherArchives));
+
+    const messageVidePrecedent = catalogue.querySelector('.produits-vides');
+    if (messageVidePrecedent) messageVidePrecedent.remove();
+
+    if (nombreAffiche === 0) {
+        const messageVide = document.createElement('p');
+        messageVide.className = 'produits-vides';
+        messageVide.textContent = afficherArchives
+            ? 'Aucun produit archivé.'
+            : 'Aucun produit actif.';
+        catalogue.appendChild(messageVide);
+    }
 }
 
 // on automatise le placement des produits sur le site
@@ -85,6 +133,7 @@ async function chargerproduit() {
 
     const carte = document.createElement('article');
     carte.className = 'carte';
+    carte.dataset.archive = String(estArchive);
 
     const imageContainer = document.createElement('div');
     imageContainer.className = 'produit-image';
@@ -219,6 +268,7 @@ async function chargerproduit() {
     carte.append(imageContainer, infos);
     container.appendChild(carte);
 });
+    afficherFiltreProduits(false);
 } catch (error) {
     console.error("Erreur chargement :", error);
     } finally {

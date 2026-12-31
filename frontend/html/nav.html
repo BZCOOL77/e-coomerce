@@ -40,6 +40,14 @@
                 <a id="compte" class="nav-action" href="ajouter-produit.html"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i><span>Ajouter un produit</span></a>
             </nav>
         </section>
+        <div class="product-filters" role="group" aria-label="Filtrer les produits">
+            <button id="filtre-actifs" class="product-filter is-active" type="button" aria-pressed="true">
+                Produits actifs <span id="nombre-actifs" class="product-filter__count">0</span>
+            </button>
+            <button id="filtre-archives" class="product-filter" type="button" aria-pressed="false">
+                Archivés <span id="nombre-archives" class="product-filter__count">0</span>
+            </button>
+        </div>
         <div class="product-grid" id="catalogue">
             <article class="carte">
                 <div class="produit-image">
