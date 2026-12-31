@@ -379,12 +379,12 @@ async function fetchInfosBoutique() {
         });
         const data = await response.json();
         const boutique = data?.boutique ?? {};
-        const ville = "ville : " + (boutique.villeBoutique || boutique.ville?.Boutique || boutique.ville || "");
-        const commune = "commune : " + (boutique.communeBoutique || boutique.commune || "");
-        const quartier = "quartier : " + (boutique.quartierBoutique || boutique.quartier?.boutique || boutique.quartier || "");
-        const avenue = "avenue : " + (boutique.avenueBoutique || boutique.avenue || "");
-        const numero = "numéro : " + (boutique.numeroadresseBoutique || boutique.numeroAdresse || "");
-        const telephone = "téléphone : " + (boutique.telephoneBoutique || boutique.telephone || "");
+        const ville = boutique.villeBoutique || boutique.ville?.Boutique || boutique.ville || "";
+        const commune = boutique.communeBoutique || boutique.commune || "";
+        const quartier = boutique.quartierBoutique || boutique.quartier?.boutique || boutique.quartier || "";
+        const avenue = boutique.avenueBoutique || boutique.avenue || "";
+        const numero = boutique.numeroadresseBoutique || boutique.numeroAdresse || "";
+        const telephone = boutique.telephoneBoutique || boutique.telephone || "";
 
         const logo = document.createElement('img');
         logo.src = boutique.photoBoutique || 'default-logo.png';
@@ -405,10 +405,31 @@ async function fetchInfosBoutique() {
         texteCategorie.textContent = boutique.categorieBoutique || 'Catégorie non renseignée';
         categorieBoutique.append(iconeCategorie, texteCategorie);
 
-        const adresseBoutique = document.createElement('p');
-        adresseBoutique.textContent = [ville, commune, quartier, avenue, numero, telephone]
-            .filter(Boolean)
-            .join(', ') || 'Adresse non renseignée';
+        const adresseBoutique = document.createElement('div');
+        adresseBoutique.className = 'adresse-boutique';
+        const iconeAdresse = document.createElement('i');
+        iconeAdresse.className = 'fa-solid fa-location-dot';
+        iconeAdresse.setAttribute('aria-hidden', 'true');
+        const resumeAdresse = document.createElement('span');
+        resumeAdresse.className = 'adresse-boutique__resume';
+        resumeAdresse.textContent = [ville, commune].filter(Boolean).join(', ') || 'Adresse non renseignée';
+
+        const adresseDetails = document.createElement('details');
+        adresseDetails.className = 'adresse-boutique__details';
+        const resumeDetails = document.createElement('summary');
+        resumeDetails.textContent = 'Adresse complète';
+        const contenuAdresse = document.createElement('p');
+        contenuAdresse.textContent = [
+            ville && `Ville : ${ville}`,
+            commune && `Commune : ${commune}`,
+            quartier && `Quartier : ${quartier}`,
+            avenue && `Avenue : ${avenue}`,
+            numero && `Numéro : ${numero}`,
+            telephone && `Téléphone : ${telephone}`
+        ].filter(Boolean).join(', ') || 'Aucune adresse détaillée renseignée.';
+        adresseDetails.append(resumeDetails, contenuAdresse);
+        adresseBoutique.append(iconeAdresse, resumeAdresse, adresseDetails);
+
         infosBoutique.replaceChildren(
             logo,
             nomBoutique,
