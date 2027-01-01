@@ -14,7 +14,9 @@
         <header class="gestion-header">
             <div class="gestion-header__contenu">
                 <div class="gestion-header__identite">
-                    <span class="gestion-header__marque">NSOKO</span>
+                    <span class="gestion-header__marque">
+                        <img src="../../client/icon/nsoko-fond-sombre.svg" alt="NSOKO" width="828" height="828">
+                    </span>
                     <h2>Espace vendeur — centre de gestion des commandes</h2>
                 </div>
                 <a href="nav.html" class="btn-retour"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour a ma boutique</a>
@@ -293,8 +295,6 @@ async function chargerMesVentes() {
         if (!response.ok) {
             throw new Error(commandes?.error || commandes?.message || `Erreur HTTP ${response.status}`);
         }
-        console.log("Données des commandes :", commandes);
-
         const container = document.getElementById('liste-commandes');
 
         if (!Array.isArray(commandes)) {// Vérification de la structure attendue (tableau d'objets)
@@ -302,6 +302,14 @@ async function chargerMesVentes() {
         }
 
         container.innerHTML = '';
+        if (commandes.length === 0) {
+            container.innerHTML = `
+                <div class="empty-message" role="status">
+                    <h2>Aucune commande pour le moment</h2>
+                    <p>Les nouvelles commandes apparaîtront ici.</p>
+                </div>
+            `;
+        }
         // On conserve la réponse courante afin de gérer le badge des historiques.
         commandesChargees = commandes;
 
@@ -334,14 +342,16 @@ async function chargerMesVentes() {
                     ? (imageProduit.startsWith('http://') || imageProduit.startsWith('https://') || imageProduit.startsWith('/')
                         ? imageProduit
                         : imageProduit)//toutes ses acrobatie parce que les données peuvent être très variées, on tente de deviner l'url de l'image, sinon on met une image par défaut
-                    : 'chemin/vers/image-par-defaut.jpg';
+                    : '';
                 const nomProduit = produit ? (produit.nom || produit.title || 'Produit supprimé') : 'Produit supprimé';
                 const descriptionProduit = produit ? (produit.description || '') : '';
                 const tailleArticle = articleCommande.taille ?? articleCommande.variante?.taille;
                 const tailleSelectionnee = typeof tailleArticle === 'string'
                     ? tailleArticle.trim()
                     : '';
-                const quantite = articleCommande.quantite || articleCommande.quantite === 0 ? articleCommande.quantite : 'N/A';
+                const quantite = articleCommande.quantite === 0
+                    ? 0
+                    : (articleCommande.quantite ?? 'N/A');
                 const prixProduit = articleCommande.prixUnitaire || (produit ? (produit.prix || produit.price) : 'Prix indisponible');
                 const deviseProduit = articleCommande.devise || (produit && produit.devise) || 'FC';
                 const statutArticle = articleCommande.statutIndividuel || articleCommande.statut || 'N/A';
@@ -366,7 +376,7 @@ async function chargerMesVentes() {
                 articlesHtml += `
                     <div class="ligne-commande commande-card ${estLivree ? 'commande-livree' : ''}" data-statut="${echapperHTMLCommande(statutArticle)}" data-recherche="${echapperHTMLCommande(normaliserTexteRecherche(`${idColis} ${nomAcheteur} ${nomProduit} ${descriptionProduit}`))}">
                         <div class="col-image commande-header">
-                            <img src="${echapperHTMLCommande(imageSrc)}" alt="${echapperHTMLCommande(nomProduit)}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 5px;">
+                            ${imageSrc ? `<img src="${echapperHTMLCommande(imageSrc)}" alt="${echapperHTMLCommande(nomProduit)}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 5px;">` : ''}
                         </div>
                         <div class="col-infos">
                             <div class="info-main">
@@ -614,8 +624,8 @@ function determinerOngletStatut(statut) {
     const statutClasse = classerStatut(statut);
 
     if (statutClasse === 'en attente') return 'en-attente';
-    if (['en cours', 'pret pour ramassage'].includes(statutClasse)) return 'traitement';
-    if (['attribuee a un livreur', 'prise en charge', 'echec de livraison'].includes(statutClasse)) return 'chez-livreur';
+    if (['en cours', 'pret pour ramassage', 'attribuee a un livreur'].includes(statutClasse)) return 'traitement';
+    if (['prise en charge', 'echec de livraison'].includes(statutClasse)) return 'chez-livreur';
     if (['livree', 'annulee par acheteur', 'annulee par le vendeur'].includes(statutClasse)) return 'historique';
 
     return 'traitement';
@@ -630,7 +640,7 @@ async function changerStatutColis(colisGroupId, nouveauStatut) {
     document.getElementById('overlay').classList.add('active');
     document.getElementById('loader').classList.add('active');
     try {
-        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/colis/${colisGroupId}/statut`, {
+        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/colis/${encodeURIComponent(colisGroupId)}/statut`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -763,7 +773,7 @@ async function annulerCommande(commandeId, colisGroupId = '', itemId = '') {
     document.getElementById('overlay').classList.add('active');
     document.getElementById('loader').classList.add('active');
     try {
-        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/${commandeId}/annuler`, {
+        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/${encodeURIComponent(commandeId)}/annuler`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -798,7 +808,7 @@ async function changerStatut(commandeId, nouveauStatut) {
     document.getElementById('overlay').classList.add('active');
     document.getElementById('loader').classList.add('active');
     try {
-        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/${commandeId}/statut`, {
+        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/${encodeURIComponent(commandeId)}/statut`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -837,7 +847,7 @@ async function telechargerFacturePDF(colisGroupId) {
 
     try {
         // Appeler la route API du backend
-        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/${colisGroupId}/invoice?role=vendeur`, {
+        const response = await fetch(`${CONFIG.API_BASE_URL}/api/orders/${encodeURIComponent(colisGroupId)}/invoice?role=vendeur`, {
             method: 'GET',
             headers: {
                 'Authorization': `Bearer ${token}`
