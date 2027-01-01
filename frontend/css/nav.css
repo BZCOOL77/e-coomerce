@@ -661,7 +661,7 @@ header > h2::first-letter { text-transform: uppercase; }
 .stock-badge--available { background: var(--vert-fond); color: var(--vert); }
 .stock-badge--low { background: var(--ambre-fond); color: var(--ambre); }
 .stock-badge--out { background: var(--rouge-fond); color: var(--rouge); }
-.archive-badge { background: #e9edf2; color: #475467; }
+.archive-badge { background: #eee8df; color: #5c5144; }
 
 .variantes-stock {
   border-top: 1px solid var(--ligne);

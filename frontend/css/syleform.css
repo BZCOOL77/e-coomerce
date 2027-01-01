@@ -1,13 +1,13 @@
 :root {
   --primary: #1261c9;
-  --primary-dark: #0b3d91;
-  --primary-soft: #e8f1ff;
-  --surface: #ffffff;
-  --page: #f4f8ff;
-  --text: #12213f;
-  --muted: #65748b;
-  --border: #d7e3f4;
-  --shadow: 0 22px 55px rgba(27, 77, 145, 0.14);
+  --primary-dark: #684b2e;
+  --primary-soft: #f3ecdf;
+  --surface: #fffdf8;
+  --page: #f5f1e8;
+  --text: #3d352c;
+  --muted: #766d62;
+  --border: #e1d6c6;
+  --shadow: 0 22px 55px rgba(65, 49, 32, 0.12);
 }
 
 * {
@@ -23,8 +23,8 @@ body {
   padding: 1.5rem 1.25rem 4rem;
   color: var(--text);
   background:
-    radial-gradient(circle at 88% 4%, rgba(47, 132, 255, 0.16), transparent 28rem),
-    linear-gradient(145deg, #edf5ff 0%, var(--page) 52%, #ffffff 100%);
+    radial-gradient(circle at 88% 4%, rgba(197, 155, 94, 0.12), transparent 28rem),
+    linear-gradient(145deg, #f3ecdf 0%, var(--page) 52%, #fffdf8 100%);
   font-family: "Segoe UI", Arial, sans-serif;
 }
 
@@ -125,7 +125,7 @@ form {
   width: min(100%, 760px);
   margin: 0 auto;
   padding: clamp(1.35rem, 4vw, 2.5rem);
-  border: 1px solid rgba(18, 97, 201, 0.14);
+  border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -206,7 +206,7 @@ form > br {
   padding: 0.4rem;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #fbfdff;
+  background: #fffdf8;
 }
 
 .image-preview img {
@@ -245,7 +245,7 @@ textarea {
   border: 1px solid var(--border);
   border-radius: 9px;
   color: var(--text);
-  background: #fbfdff;
+  background: #fffdf8;
   font: inherit;
   font-size: 1rem;
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
@@ -258,7 +258,7 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-  color: #8492a7;
+  color: #887e71;
 }
 
 input:focus,
@@ -289,7 +289,7 @@ textarea:focus {
   border: 1px solid var(--border);
   border-radius: 9px;
   color: var(--text);
-  background-color: #fbfdff;
+  background-color: #fffdf8;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%231261c9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.95rem center;
@@ -423,7 +423,7 @@ textarea:focus {
 }
 
 .ajouter-taille:hover {
-  background: #dceaff;
+  background: #efe5d6;
   box-shadow: none;
 }
 

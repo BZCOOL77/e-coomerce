@@ -304,9 +304,11 @@ async function chargerproduit() {
     if (!token) {
         // Le token n'existe pas, donc l'utilisateur n'est pas connecté
         console.error("❌ Token manquant ! Redirection vers login...");
-        alert("Vous devez d'abord vous connecter !");
-        // Redirection vers la page de login
-        window.location.replace('login.html');
+        // Révèle uniquement la modale, puis redirige après sa fermeture.
+        document.body.style.display = 'block';
+        document.body.classList.add('notification-page-blocked');
+        afficherNotification("Vous devez d'abord vous connecter !")
+            .then(() => window.location.replace('login.html'));
         return;
     }
     // ========== VÉRIFICATION 2 : Rôle non-vendeur ==========
@@ -315,9 +317,11 @@ async function chargerproduit() {
         console.error("❌ Accès refusé ! Rôle requis: 'vendeur', rôle actuel:", role);
         // On arrête l'exécution du script
         window.stop();
-        alert("Accès refusé ! Vous n'êtes pas vendeur.");
-        // Redirection vers la page client
-        window.location.replace('../client/html/client.html');
+        // Garde le contenu vendeur masqué jusqu'à la fermeture de la modale.
+        document.body.style.display = 'block';
+        document.body.classList.add('notification-page-blocked');
+        afficherNotification("Accès refusé ! Vous n'êtes pas vendeur.")
+            .then(() => window.location.replace('../client/html/client.html'));
         return;
     }
 
@@ -375,7 +379,8 @@ async function chargerproduit() {
 
 // Archive le produit sans effacer sa fiche ni les références de ses commandes.
 async function archiveProduct(id) {
-    if (!confirm("Archiver ce produit ? Il ne sera plus visible ni achetable, mais restera dans vos archives.")) return;
+    // Toute fermeture de la confirmation (bouton, Échap ou fond) annule l'archivage.
+    if (!(await confirmerAction("Archiver ce produit ? Il ne sera plus visible ni achetable, mais restera dans vos archives."))) return;
 
     showLoading();
     try {
@@ -388,11 +393,12 @@ async function archiveProduct(id) {
             throw new Error(data.error || data.message || 'Impossible d’archiver le produit.');
         }
 
-        alert(data.message);
+        // Attend la confirmation avant de recharger la liste actualisée.
+        await afficherNotification(data.message);
         window.location.reload();
     } catch (error) {
         console.error('Erreur lors de l’archivage du produit :', error);
-        alert(error.message || 'Impossible d’archiver le produit.');
+        await afficherNotification(error.message || 'Impossible d’archiver le produit.');
     } finally {
         hideLoading();
     }
@@ -400,7 +406,8 @@ async function archiveProduct(id) {
 
 // Réactive une fiche archivée et la rend de nouveau visible dans le catalogue.
 async function restoreProduct(id) {
-    if (!confirm('Restaurer ce produit et le rendre de nouveau visible dans le catalogue ?')) return;
+    // La restauration ne démarre qu'après une confirmation explicite dans la modale.
+    if (!(await confirmerAction('Restaurer ce produit et le rendre de nouveau visible dans le catalogue ?'))) return;
 
     showLoading();
     try {
@@ -413,11 +420,12 @@ async function restoreProduct(id) {
             throw new Error(data.error || data.message || 'Impossible de restaurer le produit.');
         }
 
-        alert(data.message);
+        // Attend la confirmation avant de recharger la liste actualisée.
+        await afficherNotification(data.message);
         window.location.reload();
     } catch (error) {
         console.error('Erreur lors de la restauration du produit :', error);
-        alert(error.message || 'Impossible de restaurer le produit.');
+        await afficherNotification(error.message || 'Impossible de restaurer le produit.');
     } finally {
         hideLoading();
     }

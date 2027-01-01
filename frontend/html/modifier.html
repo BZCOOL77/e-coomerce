@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <script src="../../client/js/url.js"></script><!--url api-->
     <link rel="stylesheet" href="../css/syleform.css">
+    <!-- Styles et comportement de la modale partagée pour les messages utilisateur. -->
+    <link rel="stylesheet" href="../css/notifications.css">
+    <script src="../js/notifications.js" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <script src="../js/header-auth.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="../../client/icon/nsoko-favicon.svg">
@@ -297,7 +300,7 @@ function ajouterLigneTaille(variante = {}) {
     // 2. Dès que la page charge, on va chercher les infos du produit pour remplir les champs
     window.addEventListener('load', async () => {
         if (!productId) {
-            alert("Aucun ID de produit trouvé !");
+            await afficherNotification("Aucun ID de produit trouvé !");
             form.querySelector('button[type="submit"]').disabled = true;
             return;
         }
@@ -338,7 +341,7 @@ function ajouterLigneTaille(variante = {}) {
             boutonEnregistrer.disabled = false;
         } catch (error) {
             console.error("Erreur lors du chargement :", error);
-            alert(error.message || "Impossible de charger les informations du produit.");
+            await afficherNotification(error.message || "Impossible de charger les informations du produit.");
         }finally {
         hideLoading(); // On cache le spinner une fois le formulaire rempli
     }
@@ -351,7 +354,7 @@ function ajouterLigneTaille(variante = {}) {
         event.preventDefault();
 
         if (!productId) {
-            alert("Aucun ID de produit trouvé !");
+            await afficherNotification("Aucun ID de produit trouvé !");
             return;
         }
 
@@ -364,7 +367,8 @@ function ajouterLigneTaille(variante = {}) {
             // Une ligne vide est ignorée pour permettre les produits sans variante.
             if (!taille && stockValeur === '') continue;
             if (!taille || stockValeur === '' || !Number.isFinite(Number(stockValeur)) || Number(stockValeur) < 0) {
-                alert("Pour chaque variante, renseignez une taille et un stock égal ou supérieur à zéro.");
+                // Attend la lecture du message avant de placer le focus sur le champ invalide.
+                await afficherNotification("Pour chaque variante, renseignez une taille et un stock égal ou supérieur à zéro.");
                 ligne.querySelector(!taille ? '.input-taille' : '.input-stock-taille').focus();
                 return;
             }
@@ -396,15 +400,16 @@ function ajouterLigneTaille(variante = {}) {
             });
 
             if (reponse.ok) {
-                alert('Produit mis à jour ! 🔥');
+                // Attend la confirmation avant de rediriger vers la liste des produits.
+                await afficherNotification('Produit mis à jour ! 🔥');
                 window.location.href = 'nav.html'; // Retour à l'accueil
             } else {
                 const errorData = await reponse.json().catch(() => null);
-                alert(`Erreur lors de la mise à jour : ${errorData?.error || errorData?.message || reponse.statusText}`);
+                await afficherNotification(`Erreur lors de la mise à jour : ${errorData?.error || errorData?.message || reponse.statusText}`);
             }
         } catch (error) {
             console.error('Erreur Fetch :', error);
-            alert('Impossible de contacter le serveur pour mettre à jour le produit.');
+            await afficherNotification('Impossible de contacter le serveur pour mettre à jour le produit.');
         }
         finally {
         hideLoading(); // On cache le loader, même s'il y a eu une erreur

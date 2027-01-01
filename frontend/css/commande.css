@@ -1,15 +1,15 @@
 /* ===== Variables CSS ===== */
 :root {
-    --primary-color: #2c3e50;
+    --primary-color: #443a30;
     --secondary-color: #3498db;
     --accent-color: #e74c3c;
-    --light-bg: #eaf0f6;
-    --white: #f8fafc;
-    --text-dark: #2c3e50;
-    --text-light: #7f8c8d;
-    --border-color: #bdc3c7;
-    --shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.15);
+    --light-bg: #f4f0e7;
+    --white: #fffdf8;
+    --text-dark: #3d352c;
+    --text-light: #766d62;
+    --border-color: #d6ccbd;
+    --shadow: 0 2px 8px rgba(65, 49, 32, 0.08);
+    --shadow-lg: 0 4px 16px rgba(65, 49, 32, 0.12);
 }
 
 /* ===== Reset et Base ===== */
@@ -125,7 +125,7 @@ body {
 
 .badge-attente-acheteur {
     display: inline-block;
-    background-color: #f1f2f6;
+    background-color: #f1ece3;
     color: #57606f;
     padding: 8px 12px;
     border-radius: 6px;
@@ -355,7 +355,7 @@ main {
     font-weight: 700;
     font-size: 0.82rem;
     color: #526579;
-    background: #e9eff5;
+    background: #eee8df;
     box-shadow: none;
 }
 
@@ -447,8 +447,8 @@ main {
 }
 
 .col-image img {
-    width: 42px;
-    height: 42px;
+    width: 50px;
+    height: 50px;
     object-fit: cover;
     border-radius: 12px;
 }
@@ -1483,9 +1483,9 @@ main {
     position: sticky;
     top: 1rem;
     padding: 0.75rem;
-    border: 1px solid #e1eaf2;
+    border: 1px solid #e4dacb;
     border-radius: 18px;
-    background: #f2f6fa;
+    background: #f0e9dc;
     box-shadow: 0 8px 24px rgba(24, 50, 75, 0.06);
 }
 
@@ -1528,9 +1528,9 @@ main {
 }
 
 .commande-layout .onglet:hover {
-    border-color: #dce8f3;
+    border-color: #e5d9c7;
     color: #174b78;
-    background: #f0f6fc;
+    background: #f5efe5;
     transform: translateX(2px);
 }
 
@@ -1601,7 +1601,7 @@ main {
 
 .commande-topbar .search-box {
     border-color: rgba(255, 255, 255, 0.7);
-    background: #f7f9fc;
+    background: #fffdf8;
     box-shadow: 0 6px 18px rgba(9, 29, 49, 0.16);
 }
 
@@ -1635,7 +1635,7 @@ main {
     gap: 1.25rem;
     padding: 1.15rem 1.25rem;
     margin-bottom: 0;
-    border-bottom: 1px solid #e8eef4;
+    border-bottom: 1px solid #e8dfd3;
 }
 
 .commande-layout .colis-summary {
@@ -1668,7 +1668,7 @@ main {
 }
 
 .commande-layout .colis-statut-global strong {
-    color: #687a8b;
+    color: #786e62;
 }
 
 .commande-layout .colis-tools {
@@ -1686,19 +1686,19 @@ main {
     min-height: 44px;
     margin: 0;
     padding: 0.6rem 0.75rem;
-    border: 1px solid #d3e0eb;
+    border: 1px solid #e4d9c8;
     border-radius: 10px;
-    color: #24557f;
-    background: #f1f5f9;
+    color: #5c4832;
+    background: #f6f0e6;
     box-shadow: none;
     text-align: center;
     white-space: normal;
 }
 
 .commande-layout .colis-tools .btn-pdf:hover {
-    border-color: #b7cde0;
-    color: #174b78;
-    background: #f3f8fc;
+    border-color: #d8c8b1;
+    color: #493c2d;
+    background: #f2e9db;
     transform: translateY(-1px);
     box-shadow: 0 4px 10px rgba(24, 50, 75, 0.08);
 }
@@ -1740,16 +1740,16 @@ main {
     grid-template-columns: 50px minmax(0, 1fr) minmax(110px, 150px);
     gap: 0.85rem;
     padding: 0.85rem;
-    border: 1px solid #e4ebf2;
-    border-left: 3px solid #d7e2ec;
+    border: 1px solid #e8dfd3;
+    border-left: 3px solid #dfcfb9;
     border-radius: 12px;
-    background: #f1f5f9;
+    background: #f7f2e9;
     box-shadow: none;
 }
 
 .commande-layout .colis-articles .ligne-commande:hover {
-    border-color: #cbd9e6;
-    border-left-color: #7aa9cf;
+    border-color: #d9cbb8;
+    border-left-color: #c5a77e;
     box-shadow: 0 5px 14px rgba(24, 50, 75, 0.07);
 }
 
@@ -1767,26 +1767,26 @@ main {
 }
 
 .commande-layout .info-secondary .info-item {
-    color: #63778a;
+    color: #766b5d;
 }
 
 .commande-layout .info-secondary .info-value {
-    color: #34495e;
+    color: #493f34;
 }
 
 .btn-retour {
-    border: 1px solid #d7e2ec;
+    border: 1px solid #e4d9c8;
     border-radius: 10px;
-    color: #24557f;
-    background: #f2f6fa;
+    color: #5c4832;
+    background: #f6f0e6;
     box-shadow: 0 3px 10px rgba(24, 50, 75, 0.05);
     font-weight: 700;
 }
 
 .btn-retour:hover {
-    border-color: #c4d8e9;
-    color: #174b78;
-    background: #eaf2f9;
+    border-color: #d8c8b1;
+    color: #493c2d;
+    background: #f2e9db;
 }
 
 .commande-layout .onglet:focus-visible {
@@ -1839,6 +1839,10 @@ main {
         padding: 0.5rem 0.75rem 1rem;
     }
 
+    .commande-layout main {
+        padding: 0.25rem 0;
+    }
+
     .commande-sidebar {
         position: static;
         padding: 0.6rem;
@@ -1848,22 +1852,64 @@ main {
     .commande-layout .onglets-container {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
+        gap: 0.45rem;
+        margin-bottom: 0.65rem;
+    }
+
+    .commande-layout .onglet {
+        min-height: 48px;
+        gap: 0.4rem;
+        padding: 0.5rem 0.55rem;
+        border-radius: 10px;
+        font-size: 0.78rem;
+        line-height: 1.2;
+    }
+
+    .commande-layout .onglet i {
+        flex-basis: 1rem;
+        font-size: 0.9rem;
+    }
+
+    .commande-layout .onglet .badge-compteur {
+        padding: 0.15rem 0.4rem;
+        font-size: 0.68rem;
+    }
+
+    .commande-layout .onglet:hover {
+        transform: none;
+    }
+
+    .commande-layout #liste-commandes {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
     }
 
     .commande-topbar {
         grid-template-columns: minmax(0, 1fr);
-        gap: 1rem;
-        margin-bottom: 1rem;
-        padding: 1.2rem;
-        border-radius: 17px;
+        gap: 0.85rem;
+        margin-bottom: 0.75rem;
+        padding: 1rem;
+        border-radius: 15px;
+    }
+
+    .commande-topbar .search-box input {
+        min-width: 0;
+    }
+
+    .commande-layout #liste-commandes .colis-block {
+        padding: 0.65rem;
+        border-radius: 14px;
+    }
+
+    .commande-layout #liste-commandes .colis-block:hover,
+    .commande-layout .colis-articles .ligne-commande:hover {
+        transform: none;
     }
 
     .commande-layout .colis-header {
         grid-template-columns: minmax(0, 1fr);
-        gap: 0.85rem;
-        padding: 1rem;
+        gap: 0.7rem;
+        padding: 0.8rem 0.7rem;
     }
 
     .commande-layout .colis-tools {
@@ -1871,31 +1917,67 @@ main {
     }
 
     .commande-layout .colis-articles {
-        padding: 0.65rem;
+        gap: 0.5rem;
+        padding: 0.55rem 0;
     }
 
     .commande-layout .colis-articles .ligne-commande {
-        grid-template-columns: 44px minmax(0, 1fr);
-        gap: 0.65rem;
-        padding: 0.7rem;
+        grid-template-columns: 40px minmax(0, 1fr);
+        gap: 0.55rem;
+        padding: 0.6rem;
+    }
+
+    .commande-layout .colis-articles .col-image {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        border-radius: 10px;
+    }
+
+    .commande-layout .colis-articles .col-image img {
+        width: 36px;
+        height: 36px;
+    }
+
+    .commande-layout .colis-articles .col-infos {
+        min-width: 0;
+    }
+
+    .commande-layout .colis-articles .info-item {
+        min-width: 0;
+        flex-wrap: wrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-overflow: clip;
+    }
+
+    .commande-layout .colis-articles .info-secondary .info-value {
+        max-width: none;
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+        text-overflow: clip;
     }
 
     .commande-layout .colis-articles .actions-statut {
         grid-column: 1 / -1;
         flex-direction: row;
-        align-items: center;
+        align-items: stretch;
         justify-content: flex-start;
+        width: 100%;
+        min-width: 0;
     }
 
-    .commande-layout .onglet {
-        min-height: 54px;
-        gap: 0.5rem;
-        padding: 0.7rem;
-        font-size: 0.84rem;
-    }
-
-    .commande-layout main {
-        padding: 0.5rem 0;
+    .commande-layout .colis-articles .actions-statut button,
+    .commande-layout .colis-articles .actions-statut span {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        min-height: 44px;
+        margin: 0;
+        justify-content: center;
+        text-align: center;
+        white-space: normal;
     }
 }
 

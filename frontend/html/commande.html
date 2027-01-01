@@ -7,6 +7,10 @@
         <!-- Icônes Font Awesome servies par le CDN Cloudflare. -->
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
         <link rel="stylesheet" href="../css/commande.css">
+        <!-- Cette feuille fournit le style commun des messages modaux. -->
+        <link rel="stylesheet" href="../css/notifications.css">
+        <!-- Le script différé initialise afficherNotification avant les actions de la page. -->
+        <script src="../js/notifications.js" defer></script>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="../../client/icon/nsoko-favicon.svg">
     </head>
@@ -376,7 +380,7 @@ async function chargerMesVentes() {
                 articlesHtml += `
                     <div class="ligne-commande commande-card ${estLivree ? 'commande-livree' : ''}" data-statut="${echapperHTMLCommande(statutArticle)}" data-recherche="${echapperHTMLCommande(normaliserTexteRecherche(`${idColis} ${nomAcheteur} ${nomProduit} ${descriptionProduit}`))}">
                         <div class="col-image commande-header">
-                            ${imageSrc ? `<img src="${echapperHTMLCommande(imageSrc)}" alt="${echapperHTMLCommande(nomProduit)}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 5px;">` : ''}
+                            ${imageSrc ? `<img src="${echapperHTMLCommande(imageSrc)}" alt="${echapperHTMLCommande(nomProduit)}">` : ''}
                         </div>
                         <div class="col-infos">
                             <div class="info-main">
@@ -485,7 +489,8 @@ async function chargerMesVentes() {
         appliquerFiltrage();
     } catch (err) {
         console.error(err);
-        alert(`Erreur lors du chargement des ventes : ${err.message || err}`);
+        // Attend la fermeture de la modale avant de terminer le retour d'erreur.
+        await afficherNotification(`Erreur lors du chargement des ventes : ${err.message || err}`);
     } finally {
         document.getElementById('overlay').classList.remove('active');
         document.getElementById('loader').classList.remove('active');
@@ -636,7 +641,8 @@ function determinerOngletStatut(statut) {
 // Important : la page envoie uniquement une demande. Le backend doit encore
 // vérifier que le vendeur est autorisé à modifier ce colis et ce statut.
 async function changerStatutColis(colisGroupId, nouveauStatut) {
-    if (!confirm(`Confirmer passage du colis ${colisGroupId} au statut "${nouveauStatut}" ?`)) return;
+    // Une annulation dans la modale laisse le statut du colis inchangé.
+    if (!(await confirmerAction(`Confirmer passage du colis ${colisGroupId} au statut "${nouveauStatut}" ?`))) return;
     document.getElementById('overlay').classList.add('active');
     document.getElementById('loader').classList.add('active');
     try {
@@ -650,15 +656,16 @@ async function changerStatutColis(colisGroupId, nouveauStatut) {
         });
         // response.ok vaut true pour les réponses HTTP réussies (2xx).
         if (response.ok) {
-            alert('Statut du colis mis à jour.');
+            // La liste n'est actualisée qu'après lecture du message de confirmation.
+            await afficherNotification('Statut du colis mis à jour.');
             chargerMesVentes();
         } else {
             const data = await response.json().catch(()=>({}));
-            alert('Erreur serveur : ' + (data.error || response.status));
+            await afficherNotification('Erreur serveur : ' + (data.error || response.status));
         }
     } catch (err) {
         console.error(err);
-        alert('Erreur réseau lors du changement de statut du colis.');
+        await afficherNotification('Erreur réseau lors du changement de statut du colis.');
     } finally {
         document.getElementById('overlay').classList.remove('active');
         document.getElementById('loader').classList.remove('active');
@@ -668,7 +675,8 @@ async function changerStatutColis(colisGroupId, nouveauStatut) {
 // Le vendeur confirme la remise réelle avant que le backend ne génère ou réaffiche son code temporaire.
 async function confirmerRemiseAuLivreur(colisGroupId, confirmerRemisePhysique) {
     if (confirmerRemisePhysique
-        && !confirm('Confirmez-vous avoir remis physiquement ce colis au livreur ? Le code sera affiché pour qu’il le saisisse.')) return;
+        // Le code de remise n'est demandé au serveur qu'après validation physique explicite.
+        && !(await confirmerAction('Confirmez-vous avoir remis physiquement ce colis au livreur ? Le code sera affiché pour qu’il le saisisse.'))) return;
 
     document.getElementById('overlay').classList.add('active');
     document.getElementById('loader').classList.add('active');
@@ -684,11 +692,12 @@ async function confirmerRemiseAuLivreur(colisGroupId, confirmerRemisePhysique) {
             throw new Error(data.error || `Erreur HTTP ${response.status}`);
         }
         const expiration = data.expireLe ? new Date(data.expireLe).toLocaleTimeString() : 'dans dix minutes';
-        alert(`Montrez ce code au livreur pour qu’il le saisisse : ${data.codeRamassage}\nIl expire à ${expiration}.`);
+        // Garde le code visible jusqu'à sa lecture avant de recharger les commandes.
+        await afficherNotification(`Montrez ce code au livreur pour qu’il le saisisse : ${data.codeRamassage}\nIl expire à ${expiration}.`);
         await chargerMesVentes();
     } catch (err) {
         console.error('Erreur de génération du code de remise :', err);
-        alert(`Erreur : ${err.message || 'Impossible de générer le code de remise.'}`);
+        await afficherNotification(`Erreur : ${err.message || 'Impossible de générer le code de remise.'}`);
     } finally {
         document.getElementById('overlay').classList.remove('active');
         document.getElementById('loader').classList.remove('active');
@@ -768,7 +777,8 @@ function basculerOnglet(mode) {
 // encore être annulée. En cas de succès, la liste est rechargée afin de
 // refléter immédiatement le nouveau statut et les nouveaux compteurs.
 async function annulerCommande(commandeId, colisGroupId = '', itemId = '') {
-    if (!confirm('Êtes-vous sûr de vouloir annuler cette commande ? Cette action est irréversible.')) return;
+    // Une fermeture sans confirmation empêche l'appel d'annulation au serveur.
+    if (!(await confirmerAction('Êtes-vous sûr de vouloir annuler cette commande ? Cette action est irréversible.'))) return;
 
     document.getElementById('overlay').classList.add('active');
     document.getElementById('loader').classList.add('active');
@@ -785,15 +795,15 @@ async function annulerCommande(commandeId, colisGroupId = '', itemId = '') {
         });
 
         if (response.ok) {
-            alert("Commande annulée avec succès !");
+            await afficherNotification("Commande annulée avec succès !");
             chargerMesVentes();
         } else {
             const errorData = await response.json().catch(() => ({}));
-            alert("Erreur du serveur : " + (errorData.error || "Impossible d'annuler la commande, veuillez vérifier son statut."));
+            await afficherNotification("Erreur du serveur : " + (errorData.error || "Impossible d'annuler la commande, veuillez vérifier son statut."));
         }
     } catch (err) {
         console.error(err);
-        alert("Erreur lors de l'annulation de la commande.");
+        await afficherNotification("Erreur lors de l'annulation de la commande.");
     } finally {
         document.getElementById('overlay').classList.remove('active');
         document.getElementById('loader').classList.remove('active');
@@ -803,7 +813,8 @@ async function annulerCommande(commandeId, colisGroupId = '', itemId = '') {
 // Met à jour le statut d'une seule commande individuelle.
 // Cette fonction est utilisée pour faire évoluer une commande dans l'interface.
 async function changerStatut(commandeId, nouveauStatut) {
-    if (!confirm(`Confirmer passage de la commande ${commandeId} au statut "${nouveauStatut}" ?`)) return;
+    // La commande ne progresse que si l'utilisateur confirme dans la modale.
+    if (!(await confirmerAction(`Confirmer passage de la commande ${commandeId} au statut "${nouveauStatut}" ?`))) return;
 
     document.getElementById('overlay').classList.add('active');
     document.getElementById('loader').classList.add('active');
@@ -821,11 +832,11 @@ async function changerStatut(commandeId, nouveauStatut) {
             chargerMesVentes();
         } else {
             const errorData = await response.json().catch(() => ({}));
-            alert("Erreur du serveur : " + (errorData.error || "Impossible de modifier le statut."));
+            await afficherNotification("Erreur du serveur : " + (errorData.error || "Impossible de modifier le statut."));
         }
     } catch (err) {
         console.error(err);
-        alert("Erreur lors du changement de statut.");
+        await afficherNotification("Erreur lors du changement de statut.");
     } finally {
         document.getElementById('overlay').classList.remove('active');
         document.getElementById('loader').classList.remove('active');
@@ -841,7 +852,7 @@ async function changerStatut(commandeId, nouveauStatut) {
 async function telechargerFacturePDF(colisGroupId) {
     const token = localStorage.getItem('token');
     if (!token) {
-        alert("Session expirée. Veuillez vous reconnecter.");
+        await afficherNotification("Session expirée. Veuillez vous reconnecter.");
         return;
     }
 
@@ -875,7 +886,7 @@ async function telechargerFacturePDF(colisGroupId) {
 
     } catch (error) {
         console.error("Erreur de téléchargement :", error);
-        alert("Erreur lors du téléchargement de la facture PDF.");
+        await afficherNotification("Erreur lors du téléchargement de la facture PDF.");
     }
 }
 //=============================================================

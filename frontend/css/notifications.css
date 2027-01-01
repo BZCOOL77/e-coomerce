@@ -1,0 +1,126 @@
+/* Modale partagée par les pages vendeur pour remplacer alertes et confirmations natives. */
+.notification-dialog {
+    width: min(92vw, 460px);
+    max-width: none;
+    max-height: min(82vh, 640px);
+    margin: auto;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    color: #3d352c;
+    background: transparent;
+}
+
+/* Le voile doux sépare la notification du contenu sans le rendre trop agressif. */
+.notification-dialog::backdrop {
+    background: rgba(48, 39, 29, 0.48);
+    backdrop-filter: blur(4px);
+}
+
+/* La carte utilise la palette ivoire commune aux pages vendeur. */
+.notification-dialog__carte {
+    padding: clamp(1.25rem, 5vw, 2rem);
+    border: 1px solid #e4d9c8;
+    border-radius: 20px;
+    background: #fffdf8;
+    box-shadow: 0 24px 70px rgba(48, 39, 29, 0.24);
+}
+
+.notification-dialog__entete {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 1rem;
+}
+
+.notification-dialog__icone {
+    display: grid;
+    flex: 0 0 2.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border-radius: 50%;
+    color: #684b2e;
+    background: #f3ecdf;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.notification-dialog__titre {
+    margin: 0;
+    color: #443a30;
+    font-size: 1.15rem;
+    line-height: 1.3;
+}
+
+/* Les retours serveur et les codes restent lisibles, y compris les retours à la ligne. */
+.notification-dialog__message {
+    max-height: min(48vh, 360px);
+    margin: 0 0 1.4rem;
+    overflow: auto;
+    color: #5f554a;
+    font-size: 0.98rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.notification-dialog__actions {
+    display: flex;
+    gap: 0.65rem;
+}
+
+.notification-dialog__actions button {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0.7rem 1rem;
+    border-radius: 11px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 160ms ease, transform 160ms ease;
+}
+
+.notification-dialog__annuler {
+    border: 1px solid #e1d6c6;
+    color: #5f554a;
+    background: #f3ecdf;
+}
+
+.notification-dialog__fermer {
+    border: 0;
+    color: #fff;
+    background: linear-gradient(135deg, #205d91, #174b78);
+}
+
+.notification-dialog__fermer:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+.notification-dialog__annuler:hover {
+    filter: brightness(0.97);
+}
+
+.notification-dialog__actions button:focus-visible {
+    outline: 3px solid #c59b5e;
+    outline-offset: 3px;
+}
+
+/* Cache l'action d'annulation dans les notifications non interactives. */
+.notification-dialog__annuler[hidden] {
+    display: none;
+}
+
+/* La page vendeur peut afficher uniquement la modale pendant son contrôle d'accès. */
+body.notification-page-blocked > :not(.notification-dialog) {
+    visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notification-dialog__actions button {
+        transition: none;
+    }
+}

@@ -1,23 +1,23 @@
 :root {
     --primary: #1565c0;
-    --primary-soft: #e3f2fd;
+    --primary-soft: #f3ecdf;
 }
 
 
-body{margin:0; padding:0;background-color:#b0cee2;}
+body{margin:0; padding:0;background-color:#f4f0e7;color:#3d352c;}
 
-h1{color: aliceblue;text-transform: uppercase;text-align: center;font-weight: 100;
-font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;text-shadow: 20px 20px 50px red;
+h1{color:#5c4832;text-transform: uppercase;text-align: center;font-weight: 100;
+font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;text-shadow: 0 2px 6px rgba(80,57,34,.12);
 }
 
 
 form{ 
-  border: 3px solid #1565c0;   /* Bordure noire de 3px */
+  border: 3px solid #d6ccbd;
   border-radius: 50px;        /* Coins arrondis */
   padding: 20px;             /* Espace intérieur */
   margin: 20px auto;         /* Espace autour et centrage */
   width: 300px;              /* Largeur fixe pour le formulaire */
-  background-color: #ffffff; /* Fond gris clair pour contraste */
+  background-color: #fffdf8;
 
 ;margin-left: 250px;margin-top : 100px;
 

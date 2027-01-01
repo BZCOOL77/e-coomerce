@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <script src="../../client/js/url.js"></script>
     <link rel="stylesheet" href="../css/syleform.css">
+    <!-- Styles et comportement de la modale partagée pour les messages utilisateur. -->
+    <link rel="stylesheet" href="../css/notifications.css">
+    <script src="../js/notifications.js" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <script src="../js/header-auth.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="../../client/icon/nsoko-favicon.svg">
@@ -286,20 +289,21 @@
                 });
 
                 if (reponse.ok) {
-                    alert('Produit ajouté avec succès ! 🔥');
+                    // Attend la confirmation de l'utilisateur avant de quitter la page.
+                    await afficherNotification('Produit ajouté avec succès ! 🔥');
                     window.location.href = 'nav.html';
                 } else {
                     const errorData = await reponse.json();
                     // 2. On affiche TOUT ce que le serveur a envoyé sous forme de texte
                     // JSON.stringify transforme l'objet en chaine de caractères
-                     alert("Détails de l'erreur serveur : " + JSON.stringify(errorData)); 
+                     await afficherNotification("Détails de l'erreur serveur : " + JSON.stringify(errorData));
     
                      // 3. On garde aussi le log pour inspecter avec F12 (plus confortable)
                      console.log("Objet d'erreur complet :", errorData);
                 }
             } catch (error) {
                 console.error('Erreur Fetch :', error);
-                alert('Impossible de contacter le serveur. Vérifie si le backend tourne !');
+                await afficherNotification('Impossible de contacter le serveur. Vérifie si le backend tourne !');
             }finally {
                 hideLoading(); // On cache le loader, même s'il y a eu une erreur
             }
@@ -358,7 +362,8 @@ function supprimerLigneTaille(btn) {
     if (document.querySelectorAll('.ligne-taille').length > 1) {
         btn.parentElement.remove();
     } else {
-        alert("Vous devez laisser au moins une taille/pointure.");
+        // Cette action ne bloque rien après le message; la modale affiche l'avertissement.
+        afficherNotification("Vous devez laisser au moins une taille/pointure.");
     }
 }
 
